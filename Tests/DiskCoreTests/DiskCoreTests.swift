@@ -158,6 +158,13 @@ final class DiskCoreTests: XCTestCase {
         XCTAssertFalse(Release.isNewer("1.0", than: "1.1"))
     }
 
+    func testReleaseNotesAreSimplified() {
+        let hash = String(repeating: "a", count: 40)
+        XCTAssertEqual(
+            Release.clean("## Nouveautés\r\n* export (\(hash))\r\n<img src=\"x\">\r\n"),
+            "**Nouveautés**\n• export")
+    }
+
     func testRescanIsIncrementalAndPurgesDeletedFiles() async throws {
         try write("A", "keep.txt", "keep")
         try write("A", "gone.txt", "gone")

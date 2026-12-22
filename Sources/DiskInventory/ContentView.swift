@@ -37,11 +37,8 @@ struct ContentView: View {
             .navigationSplitViewColumnWidth(min: 140, ideal: 180)
             .safeAreaInset(edge: .bottom) {
                 if let update = model.update {
-                    Button(model.isUpdating ? "Mise à jour…" : "Passer en \(update.version)") {
-                        model.installUpdate()
-                    }
-                    .disabled(model.isUpdating)
-                    .padding(8)
+                    Button("Passer en \(update.version)") { model.showUpdate = true }
+                        .padding(8)
                 }
             }
         } detail: {
@@ -54,6 +51,9 @@ struct ContentView: View {
             case .search: SearchView()
             case .problems: ProblemsView()
             }
+        }
+        .sheet(isPresented: $model.showUpdate) {
+            if let update = model.update { UpdateView(release: update) }
         }
         .alert("Erreur", isPresented: Binding(
             get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })

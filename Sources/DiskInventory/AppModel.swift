@@ -17,6 +17,7 @@ final class AppModel {
     var infoMessage: String?
     private(set) var update: Release?
     private(set) var isUpdating = false
+    var showUpdate = false
     private var tasks: [String: Task<Void, Never>] = [:]
 
     var isScanning: Bool { !tasks.isEmpty }
@@ -165,6 +166,7 @@ final class AppModel {
             let release = try await Updater.fetchLatest()
             if let release, Release.isNewer(release.version, than: Updater.currentVersion) {
                 update = release
+                showUpdate = true
             } else if !silent {
                 infoMessage = "Vous avez la dernière version (\(Updater.currentVersion))."
             }
@@ -175,13 +177,11 @@ final class AppModel {
 
     func installUpdate() {
         guard let update, !isUpdating else { return }
-        guard !isScanning else {
-            infoMessage = "Attendez la fin du scan avant de mettre à jour."
-            return
-        }
+        guard !isScanning else { return }
         // Un build local ne peut pas vérifier la signature : téléchargement manuel.
         guard let team = Updater.teamIdentifier else {
             NSWorkspace.shared.open(update.page)
+            showUpdate = false
             return
         }
         isUpdating = true
@@ -189,6 +189,7 @@ final class AppModel {
             do {
                 try await Updater.install(update, team: team)
             } catch {
+                showUpdate = false
                 errorMessage = error.localizedDescription
             }
             isUpdating = false

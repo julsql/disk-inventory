@@ -21,7 +21,8 @@ symboliques. Les fichiers vides n'entrent pas dans les comparaisons.
 
 Sur GitHub : Releases → « Draft a new release » → créer le tag `X.Y.Z` (sans `v`), rédiger la
 description, publier. GitHub Actions teste, compile (Apple Silicon et Intel), signe, notarise et
-attache l'app à la release. Les apps installées la proposent ensuite au lancement.
+attache l'app à la release. Les apps installées affichent ensuite la description au lancement,
+avec un bouton pour mettre à jour.
 
 Une seule fois :
 
