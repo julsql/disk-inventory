@@ -31,3 +31,8 @@ Une seule fois :
 2. L'exporter en `.p12` : Trousseaux d'accès → Mes certificats → clic droit → Exporter.
 3. Créer un mot de passe d'application sur account.apple.com.
 4. `./scripts/setup-secrets.sh chemin/vers/certificat.p12`, puis supprimer le `.p12`.
+
+## Rapports de crash
+
+Au lancement suivant un crash, l’app affiche la pile d’appels et propose de l’envoyer au
+développeur (`https://grafana.julsql.fr/crash-report`, alerte mail Grafana).

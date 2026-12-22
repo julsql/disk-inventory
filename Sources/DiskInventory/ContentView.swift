@@ -52,8 +52,15 @@ struct ContentView: View {
             case .problems: ProblemsView()
             }
         }
-        .sheet(isPresented: $model.showUpdate) {
-            if let update = model.update { UpdateView(release: update) }
+        .sheet(isPresented: Binding(
+            get: { model.showUpdate || model.crash != nil },
+            set: { if !$0 { model.crash = nil; model.showUpdate = false } })
+        ) {
+            if let crash = model.crash {
+                CrashView(report: crash)
+            } else if let update = model.update {
+                UpdateView(release: update)
+            }
         }
         .alert("Erreur", isPresented: Binding(
             get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })

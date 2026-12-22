@@ -18,6 +18,7 @@ final class AppModel {
     private(set) var update: Release?
     private(set) var isUpdating = false
     var showUpdate = false
+    var crash: CrashReport?
     private var tasks: [String: Task<Void, Never>] = [:]
 
     var isScanning: Bool { !tasks.isEmpty }
@@ -193,6 +194,31 @@ final class AppModel {
                 errorMessage = error.localizedDescription
             }
             isUpdating = false
+        }
+    }
+
+    /// Envoie le rapport au collecteur, qui déclenche l'alerte mail de Grafana.
+    func send(_ report: CrashReport, comment: String) {
+        crash = nil
+        let payload = report.payload(comment: comment)
+        Task {
+            do {
+                var request = URLRequest(url: CrashReport.endpoint)
+                request.httpMethod = "POST"
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+                let (_, response) = try await URLSession.shared.data(for: request)
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                guard status == 204 else {
+                    throw Updater.Failure("Le serveur a répondu \(status).")
+                }
+                infoMessage = "Rapport envoyé. Merci !"
+            } catch {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(report.summary, forType: .string)
+                errorMessage = "Envoi impossible : \(error.localizedDescription)\n"
+                    + "Le rapport est copié dans le presse-papiers."
+            }
         }
     }
 

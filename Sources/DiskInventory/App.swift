@@ -1,4 +1,5 @@
 import AppKit
+import DiskCore
 import SwiftUI
 
 @MainActor
@@ -37,7 +38,10 @@ struct DiskInventoryApp: App {
             ContentView()
                 .environment(delegate.model)
                 .frame(minWidth: 520, minHeight: 320)
-                .task { await delegate.model.checkForUpdate(silent: true) }
+                .task {
+                    delegate.model.crash = CrashReport.sinceLastLaunch()
+                    await delegate.model.checkForUpdate(silent: true)
+                }
         }
         .commands {
             CommandGroup(after: .appInfo) {

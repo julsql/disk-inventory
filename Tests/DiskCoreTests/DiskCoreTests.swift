@@ -165,6 +165,29 @@ final class DiskCoreTests: XCTestCase {
             "**Nouveautés**\n• export")
     }
 
+    func testCrashReportKeepsStackAndHidesHome() throws {
+        let ips = """
+            {"app_name":"Inventaire","app_version":"1.0.0","os_version":"macOS 27"}
+            {"exception":{"type":"EXC_BREAKPOINT","signal":"SIGTRAP"},"faultingThread":0,
+             "asi":{"lib":["Fatal error in /Users/moi/x"]},"usedImages":[{"name":"Inventaire"}],
+             "threads":[{"frames":[{"imageIndex":0,"symbol":"boom()"}]}]}
+            """
+        let report = try XCTUnwrap(CrashReport.parse(ips, home: "/Users/moi"))
+        XCTAssertEqual(report.location, "boom()")
+        XCTAssertEqual(report.error, "EXC_BREAKPOINT SIGTRAP : Fatal error in ~/x")
+        XCTAssertTrue(report.summary.contains("0 Inventaire boom()"))
+        XCTAssertFalse(report.summary.contains("/Users/moi"))
+
+        let long = CrashReport(
+            version: "1.0.0", system: "macOS", error: "e", location: "",
+            trace: "haut " + String(repeating: "x", count: 4000))
+        let trace = try XCTUnwrap(long.payload(comment: "clic")["trace"])
+        XCTAssertEqual(trace.count, 3000)
+        XCTAssertTrue(trace.hasPrefix("haut"))
+        XCTAssertTrue(trace.hasSuffix("Commentaire : clic"))
+        XCTAssertNil(CrashReport.parse("pas un rapport"))
+    }
+
     func testRescanIsIncrementalAndPurgesDeletedFiles() async throws {
         try write("A", "keep.txt", "keep")
         try write("A", "gone.txt", "gone")
