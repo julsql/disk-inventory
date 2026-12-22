@@ -1,0 +1,64 @@
+name: release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tests
+        run: swift test
+
+      - name: Importer le certificat
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$P12_PASSWORD" \
+            -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" \
+            > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+
+      - name: Compiler et signer
+        run: |
+          version="$GITHUB_REF_NAME"
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "tag invalide, attendu : X.Y.Z"; exit 1; }
+          identity="$(security find-identity -v -p codesigning |
+            awk -F'"' '/Developer ID Application/ { print $2; exit }')"
+          [[ -n "$identity" ]] || { echo "certificat Developer ID Application absent"; exit 1; }
+          VERSION="$version" UNIVERSAL=1 SIGN_IDENTITY="$identity" ./scripts/build-app.sh
+
+      - name: Notariser
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          zip="$RUNNER_TEMP/Inventaire-$GITHUB_REF_NAME.zip"
+          ditto -c -k --keepParent dist/Inventaire.app "$zip"
+          xcrun notarytool submit "$zip" --wait --apple-id "$APPLE_ID" \
+            --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
+          xcrun stapler staple dist/Inventaire.app
+          spctl --assess --type execute --verbose dist/Inventaire.app
+          rm "$zip"
+          ditto -c -k --keepParent dist/Inventaire.app "$zip"
+
+      - name: Attacher l'app à la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP"/Inventaire-*.zip --clobber

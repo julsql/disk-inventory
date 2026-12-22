@@ -1,0 +1,32 @@
+# Inventaire des disques
+
+Inventorie des disques externes (nom, chemin, taille, dates, SHA-256, EXIF, vidéo/audio) dans une
+base SQLite, pour repérer copies, doublons et fichiers non sauvegardés, même disque débranché.
+Lecture seule : aucun fichier des disques n'est modifié.
+
+Vues : tous les fichiers (filtres, nombre de copies, arborescence par dossier), comparaison de deux
+disques, non copiés, doublons, recherche, fichiers illisibles ou corrompus.
+
+- App : télécharger le zip de la dernière release, ou `./scripts/build-app.sh --install`
+- Terminal : `swift run -c release diskinv scan [--verify] "/Volumes/MonDisque"`
+- Tests : `swift test`
+- Partage : boutons Exporter / Importer / AirDrop (fichier `.inventaire`, une base SQLite). Il
+  contient les chemins et les coordonnées GPS des photos.
+- Base : `~/Library/Application Support/DiskInventory/inventory.sqlite`
+
+Ignorés : `.DS_Store`, `._*`, Spotlight, corbeilles, Time Machine, vignettes Photos, liens
+symboliques. Les fichiers vides n'entrent pas dans les comparaisons.
+
+## Publier une version
+
+Sur GitHub : Releases → « Draft a new release » → créer le tag `X.Y.Z` (sans `v`), rédiger la
+description, publier. GitHub Actions teste, compile (Apple Silicon et Intel), signe, notarise et
+attache l'app à la release. Les apps installées la proposent ensuite au lancement.
+
+Une seule fois :
+
+1. Créer le certificat : Xcode → Settings → Accounts → Manage Certificates → « + » →
+   Developer ID Application.
+2. L'exporter en `.p12` : Trousseaux d'accès → Mes certificats → clic droit → Exporter.
+3. Créer un mot de passe d'application sur account.apple.com.
+4. `./scripts/setup-secrets.sh chemin/vers/certificat.p12`, puis supprimer le `.p12`.
