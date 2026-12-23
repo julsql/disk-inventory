@@ -21,7 +21,7 @@ enum Updater {
         let (data, response) = try await URLSession.shared.data(from: latest)
         let status = (response as? HTTPURLResponse)?.statusCode
         if status == 404 { return nil }
-        guard status == 200 else { throw Failure("GitHub a répondu \(status ?? 0).") }
+        guard status == 200 else { throw Failure(tr("GitHub a répondu %@.", status ?? 0)) }
         return Release.parse(data)
     }
 
@@ -47,7 +47,7 @@ enum Updater {
         guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
               SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess,
               SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess
-        else { throw Failure("La signature de la mise à jour est invalide.") }
+        else { throw Failure(tr("La signature de la mise à jour est invalide.")) }
     }
 
     /// Remplace l'app en cours d'exécution puis la relance.
@@ -66,14 +66,14 @@ enum Updater {
         unzip.arguments = ["-x", "-k", download.path, work.path]
         try unzip.run()
         unzip.waitUntilExit()
-        guard unzip.terminationStatus == 0 else { throw Failure("Archive illisible.") }
+        guard unzip.terminationStatus == 0 else { throw Failure(tr("Archive illisible.")) }
 
         let app = work.appendingPathComponent("Inventaire.app")
         try verify(app, team: team)
         let version = Bundle(url: app)?
             .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         guard let version, Release.isNewer(version, than: currentVersion) else {
-            throw Failure("La version téléchargée n'est pas plus récente.")
+            throw Failure(tr("La version téléchargée n'est pas plus récente."))
         }
         _ = try files.replaceItemAt(target, withItemAt: app)
 

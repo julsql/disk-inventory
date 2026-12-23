@@ -24,9 +24,8 @@ struct CrashView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("L'application s'est fermée de façon inattendue").font(.title2.bold())
-            Text("Le \(report.date.formatted(date: .long, time: .shortened)). "
-                + "Voici ce qui sera envoyé au développeur, sans aucun nom de vos fichiers.")
+            Text(tr("L'application s'est fermée de façon inattendue")).font(.title2.bold())
+            Text(tr("Le %@. Voici ce qui sera envoyé au développeur, sans aucun nom de vos fichiers.", report.date.formatted(date: .long, time: .shortened)))
                 .foregroundStyle(.secondary)
             ScrollView {
                 Text(report.summary)
@@ -34,13 +33,13 @@ struct CrashView: View {
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            TextField("Que faisiez-vous à ce moment-là ? (facultatif)", text: $comment)
+            TextField(tr("Que faisiez-vous à ce moment-là ? (facultatif)"), text: $comment)
                 .textFieldStyle(.roundedBorder)
             HStack {
                 Spacer()
-                Button("Ignorer") { model.crash = nil }
+                Button(tr("Ignorer")) { model.crash = nil }
                     .keyboardShortcut(.cancelAction)
-                Button("Envoyer au dev") { model.send(report, comment: comment) }
+                Button(tr("Envoyer au dev")) { model.send(report, comment: comment) }
                     .keyboardShortcut(.defaultAction)
             }
         }

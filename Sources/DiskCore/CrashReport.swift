@@ -11,8 +11,7 @@ public struct CrashReport: Sendable {
     public let trace: String
 
     public var summary: String {
-        "Version : \(version)\nSystème : \(system)\nErreur : \(error)\n"
-            + "Emplacement : \(location)\n\n\(trace)"
+        tr("Version : %@\nSystème : %@\nErreur : %@\nEmplacement : %@\n\n%@", version, system, error, location, trace)
     }
 
     /// Corps attendu par le collecteur `/crash-report`, qui garde la fin d'une trace trop longue :

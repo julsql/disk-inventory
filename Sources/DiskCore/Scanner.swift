@@ -151,7 +151,7 @@ public struct Scanner {
                     throw error
                 } catch {
                     if currentUUID(volume.root) != volume.uuid {
-                        throw ScanError(message: "\(volume.name) a été débranché pendant le scan.")
+                        throw ScanError(message: tr("%@ a été débranché pendant le scan.", volume.name))
                     }
                     report.errors += 1
                     pending.append(upsert(
@@ -171,7 +171,7 @@ public struct Scanner {
 
         // Purge des fichiers disparus, seulement si le bon disque est toujours là.
         guard currentUUID(volume.root) == volume.uuid else {
-            throw ScanError(message: "\(volume.name) a été débranché pendant le scan.")
+            throw ScanError(message: tr("%@ a été débranché pendant le scan.", volume.name))
         }
         var condition = "disk_id=? AND scan_seq<?"
         var values: [Any?] = [diskID, sequence]

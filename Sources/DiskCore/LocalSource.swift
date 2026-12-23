@@ -44,12 +44,12 @@ public enum LocalSource {
     public static func validate(_ folder: URL, existing: [String]) throws {
         let path = folder.standardizedFileURL.path
         if path == "/" || path == "/Volumes" || path.hasPrefix("/Volumes/") {
-            throw ScanError(message: "Choisissez un dossier de ce Mac (pas « / » ni un disque).")
+            throw ScanError(message: tr("Choisissez un dossier de ce Mac (pas « / » ni un disque)."))
         }
         for uuid in existing where isOnThisMac(uuid) && uuid != self.uuid(for: folder) {
             guard let other = self.path(of: uuid) else { continue }
             if path.hasPrefix(other + "/") || other.hasPrefix(path + "/") {
-                throw ScanError(message: "Ce dossier recoupe « \(other) », déjà inventorié.")
+                throw ScanError(message: tr("Ce dossier recoupe « %@ », déjà inventorié.", other))
             }
         }
     }

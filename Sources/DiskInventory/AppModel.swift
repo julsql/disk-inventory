@@ -55,7 +55,7 @@ final class AppModel {
             do {
                 try await Task.detached { try volume.mount() }.value
             } catch {
-                errorMessage = "Impossible de monter \(volume.name) : \(error.localizedDescription)"
+                errorMessage = tr("Impossible de monter %@ : %@", volume.name, error.localizedDescription)
             }
             mounting.remove(volume.id)
             refresh()
@@ -75,9 +75,9 @@ final class AppModel {
             do {
                 // Démonte sans éjecter le périphérique, pour pouvoir le remonter.
                 try await FileManager.default.unmountVolume(at: volume.root, options: [])
-                infoMessage = "\(volume.name) est démonté : vous pouvez le débrancher."
+                infoMessage = tr("%@ est démonté : vous pouvez le débrancher.", volume.name)
             } catch {
-                errorMessage = "Impossible d'éjecter \(volume.name) : \(error.localizedDescription)"
+                errorMessage = tr("Impossible d'éjecter %@ : %@", volume.name, error.localizedDescription)
             }
             ejecting.remove(volume.uuid)
             refresh()
@@ -141,8 +141,8 @@ final class AppModel {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
-        panel.prompt = "Scanner"
-        panel.message = "Dossier de ce Mac à inventorier"
+        panel.prompt = tr("Scanner")
+        panel.message = tr("Dossier de ce Mac à inventorier")
         panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
@@ -175,7 +175,7 @@ final class AppModel {
         tasks[id] = Task.detached { [weak self] in
             // Empêche la mise en veille pendant le scan.
             let activity = ProcessInfo.processInfo.beginActivity(
-                options: [.userInitiated, .idleSystemSleepDisabled], reason: "Scan de disque")
+                options: [.userInitiated, .idleSystemSleepDisabled], reason: tr("Scan de disque"))
             defer { ProcessInfo.processInfo.endActivity(activity) }
             let message: String
             do {
@@ -184,13 +184,11 @@ final class AppModel {
                         volume, verify: verify,
                         currentUUID: { LocalSource.currentUUID(at: $0, expecting: volume.uuid) },
                         progress: update)
-                message = "Terminé : \(report.files) fichiers, \(report.hashed) lus, "
-                    + "\(report.errors) erreurs, \(report.corrupted) corrompus, "
-                    + "\(report.removed) disparus"
+                message = tr("Terminé : %@ fichiers, %@ lus, %@ erreurs, %@ corrompus, %@ disparus", report.files, report.hashed, report.errors, report.corrupted, report.removed)
             } catch is CancellationError {
-                message = "Scan interrompu. Relancer pour reprendre."
+                message = tr("Scan interrompu. Relancer pour reprendre.")
             } catch {
-                message = "Échec : \(error.localizedDescription)"
+                message = tr("Échec : %@", error.localizedDescription)
             }
             await self?.finish(id, message)
         }
@@ -265,7 +263,7 @@ final class AppModel {
         }
         copyTask = Task.detached { [weak self] in
             let activity = ProcessInfo.processInfo.beginActivity(
-                options: [.userInitiated, .idleSystemSleepDisabled], reason: "Copie de fichiers")
+                options: [.userInitiated, .idleSystemSleepDisabled], reason: tr("Copie de fichiers"))
             defer { ProcessInfo.processInfo.endActivity(activity) }
             var status: CopyJob.Status?
             var message: String?
@@ -282,7 +280,7 @@ final class AppModel {
             } catch is CancellationError {
             } catch let error as CopyDisconnected {
                 status = .disconnected
-                message = error.localizedDescription + " Elle reprendra au rebranchement."
+                message = error.localizedDescription + tr(" Elle reprendra au rebranchement.")
             } catch {
                 status = .paused
                 message = error.localizedDescription
@@ -319,7 +317,7 @@ final class AppModel {
     func reveal(_ urls: [URL]) {
         let found = urls.filter { FileManager.default.fileExists(atPath: $0.path) }
         if let missing = urls.first(where: { !found.contains($0) }) {
-            errorMessage = "Introuvable : \(missing.path). Le fichier a peut-être été déplacé."
+            errorMessage = tr("Introuvable : %@. Le fichier a peut-être été déplacé.", missing.path)
         }
         if !found.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(found) }
     }
@@ -331,7 +329,7 @@ final class AppModel {
     private var inventoryName: String {
         let machine = Host.current().localizedName ?? "Mac"
         let day = Date().formatted(.iso8601.year().month().day())
-        return "Inventaire \(machine) \(day).\(Database.exportExtension)"
+        return tr("Inventaire %@ %@.%@", machine, day, Database.exportExtension)
     }
 
     func exportInventory() {
@@ -348,7 +346,7 @@ final class AppModel {
             guard await load({ try $0.export(to: url) }) != nil else { return }
             guard let service = NSSharingService(named: .sendViaAirDrop),
                   service.canPerform(withItems: [url]) else {
-                errorMessage = "AirDrop n'est pas disponible."
+                errorMessage = tr("AirDrop n'est pas disponible.")
                 return
             }
             service.perform(withItems: [url])
@@ -367,13 +365,13 @@ final class AppModel {
             guard let report = await load({ try $0.importInventory(from: url, busy: busy) })
             else { return }
             let lines = [
-                ("Ajoutés", report.added), ("Mis à jour", report.updated),
-                ("Conservés tels quels", report.skipped),
+                (tr("Ajoutés"), report.added), (tr("Mis à jour"), report.updated),
+                (tr("Conservés tels quels"), report.skipped),
             ]
             let text = lines.filter { !$0.1.isEmpty }
                 .map { "\($0.0) : \($0.1.joined(separator: ", "))" }
                 .joined(separator: "\n")
-            infoMessage = text.isEmpty ? "Aucun disque dans ce fichier." : text
+            infoMessage = text.isEmpty ? tr("Aucun disque dans ce fichier.") : text
             refresh()
         }
     }
@@ -386,7 +384,7 @@ final class AppModel {
                 update = release
                 showUpdate = true
             } else if !silent {
-                infoMessage = "Vous avez la dernière version (\(Updater.currentVersion))."
+                infoMessage = tr("Vous avez la dernière version (%@).", Updater.currentVersion)
             }
         } catch {
             if !silent { errorMessage = error.localizedDescription }
@@ -427,14 +425,13 @@ final class AppModel {
                 let (_, response) = try await URLSession.shared.data(for: request)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 guard status == 204 else {
-                    throw Updater.Failure("Le serveur a répondu \(status).")
+                    throw Updater.Failure(tr("Le serveur a répondu %@.", status))
                 }
-                infoMessage = "Rapport envoyé. Merci !"
+                infoMessage = tr("Rapport envoyé. Merci !")
             } catch {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(report.summary, forType: .string)
-                errorMessage = "Envoi impossible : \(error.localizedDescription)\n"
-                    + "Le rapport est copié dans le presse-papiers."
+                errorMessage = tr("Envoi impossible : %@\nLe rapport est copié dans le presse-papiers.", error.localizedDescription)
             }
         }
     }

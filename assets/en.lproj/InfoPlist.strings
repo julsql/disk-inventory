@@ -1,0 +1,2 @@
+CFBundleName = "Inventaire";
+NSRemovableVolumesUsageDescription = "Reads the files of external disks to inventory them.";

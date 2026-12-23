@@ -16,22 +16,22 @@ struct AllFilesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Filtrer par nom ou dossier", text: $filter.text)
+            TextField(tr("Filtrer par nom ou dossier"), text: $filter.text)
                 .textFieldStyle(.roundedBorder)
                 .padding([.horizontal, .top], 8)
             HStack {
                 Picker("", selection: $filter.diskUUID) {
-                    Text("Tous les disques").tag(String?.none)
+                    Text(tr("Tous les disques")).tag(String?.none)
                     ForEach(model.disks) { Text($0.name).tag(String?.some($0.uuid)) }
                 }
                 Picker("", selection: $filter.copies) {
-                    ForEach(CopyFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(CopyFilter.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0) }
                 }
             }
             .padding(8)
-            FileList(rows: rows, loading: loading, noteTitle: "Erreur")
+            FileList(rows: rows, loading: loading, noteTitle: tr("Erreur"))
         }
-        .navigationTitle("Tous les fichiers")
+        .navigationTitle(tr("Tous les fichiers"))
         .task(id: model.revision) {
             loading = true
             all = await model.load { try $0.allFiles() } ?? []

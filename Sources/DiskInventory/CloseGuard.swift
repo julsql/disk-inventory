@@ -1,13 +1,14 @@
+import DiskCore
 import AppKit
+import DiskCore
 import SwiftUI
 
 /// Popup expliquant pourquoi on ne peut ni fermer la fenêtre ni quitter.
 @MainActor
 func showBusyAlert() {
     let alert = NSAlert()
-    alert.messageText = "Un scan ou une copie est en cours"
-    alert.informativeText = "Impossible de fermer l'application. Attendez la fin, ou arrêtez le "
-        + "scan (« Arrêter ») ou mettez la copie en pause avant de quitter."
+    alert.messageText = tr("Un scan ou une copie est en cours")
+    alert.informativeText = tr("Impossible de fermer l'application. Attendez la fin, ou arrêtez le scan (« Arrêter ») ou mettez la copie en pause avant de quitter.")
     alert.addButton(withTitle: "OK")
     alert.runModal()
 }

@@ -14,26 +14,26 @@ struct UpdateView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("La version \\(release.version) est disponible").font(.title2.bold())
-            Text("Version installée : \\(Updater.currentVersion)").foregroundStyle(.secondary)
+            Text(tr("La version %@ est disponible", release.version)).font(.title2.bold())
+            Text(tr("Version installée : %@", Updater.currentVersion)).foregroundStyle(.secondary)
             ScrollView {
                 Text(notes)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if model.isBusy {
-                Text("Un scan ou une copie est en cours : la mise à jour sera possible à la fin.")
+                Text(tr("Un scan ou une copie est en cours : la mise à jour sera possible à la fin."))
                     .foregroundStyle(.orange)
             }
             HStack {
                 if model.isUpdating {
                     ProgressView().controlSize(.small)
-                    Text("Téléchargement et installation…")
+                    Text(tr("Téléchargement et installation…"))
                 }
                 Spacer()
-                Button("Plus tard") { model.showUpdate = false }
+                Button(tr("Plus tard")) { model.showUpdate = false }
                     .keyboardShortcut(.cancelAction)
-                Button("Télécharger et mettre à jour") { model.installUpdate() }
+                Button(tr("Télécharger et mettre à jour")) { model.installUpdate() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(model.isBusy)
             }

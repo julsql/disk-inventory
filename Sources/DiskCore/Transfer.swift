@@ -23,7 +23,7 @@ extension Database {
     public func importInventory(from url: URL, busy: Set<String> = []) throws -> ImportReport {
         // ATTACH créerait un fichier vide si la source n'existait pas.
         guard FileManager.default.fileExists(atPath: url.path) else {
-            throw DatabaseError(message: "fichier introuvable")
+            throw DatabaseError(message: tr("fichier introuvable"))
         }
         try execute("ATTACH DATABASE ? AS source", [url.path])
         defer { try? execute("DETACH DATABASE source") }

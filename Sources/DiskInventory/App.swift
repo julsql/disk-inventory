@@ -30,7 +30,7 @@ struct DiskInventoryApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        Window("Inventaire des disques", id: "main") {
+        Window(tr("Inventaire des disques"), id: "main") {
             ContentView()
                 .environment(delegate.model)
                 .frame(minWidth: 440, minHeight: 320)
@@ -42,7 +42,7 @@ struct DiskInventoryApp: App {
         }
         .commands {
             CommandGroup(after: .appInfo) {
-                Button("Rechercher les mises à jour…") {
+                Button(tr("Rechercher les mises à jour…")) {
                     Task { await delegate.model.checkForUpdate(silent: false) }
                 }
             }

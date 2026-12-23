@@ -51,7 +51,7 @@ public struct CopyProgress: Sendable {
 
 public struct CopyDisconnected: LocalizedError {
     public let disk: String
-    public var errorDescription: String? { "\(disk) a été débranché pendant la copie." }
+    public var errorDescription: String? { tr("%@ a été débranché pendant la copie.", disk) }
 }
 
 private struct CopyError: LocalizedError {
@@ -79,7 +79,7 @@ extension Database {
     ) throws -> Int64 {
         guard let source = rows.first, rows.allSatisfy({ $0.diskUUID == source.diskUUID }),
               source.diskUUID != destination.uuid else {
-            throw CopyError("La copie doit aller d'un disque vers un autre.")
+            throw CopyError(tr("La copie doit aller d'un disque vers un autre."))
         }
         var id: Int64 = 0
         try transaction {
@@ -225,19 +225,19 @@ public struct Copier {
         let relative = job.folder.isEmpty ? item.path : "\(job.folder)/\(item.path)"
         let target = destination.root.appendingPathComponent(relative)
         let size = try (files.attributesOfItem(atPath: origin.path)[.size] as? Int64) ?? -1
-        if size != item.size { throw CopyError("Fichier modifié depuis le scan : rescanner.") }
+        if size != item.size { throw CopyError(tr("Fichier modifié depuis le scan : rescanner.")) }
 
         if job.skipExisting, let hash = item.hash, item.size > 0,
            let other = try existing(hash, on: destination) {
-            return .skipped("Déjà présent : \(other)")
+            return .skipped(tr("Déjà présent : %@", other))
         }
         if files.fileExists(atPath: target.path) {
             let expected = try item.hash ?? FileHasher.sha256(of: origin)
             if try FileHasher.sha256(of: target) != expected {
-                throw CopyError("Un fichier différent porte déjà ce nom sur la destination.")
+                throw CopyError(tr("Un fichier différent porte déjà ce nom sur la destination."))
             }
             try record(item, at: relative, hash: expected, job: job, destination: destination)
-            return .skipped("Déjà présent au même emplacement")
+            return .skipped(tr("Déjà présent au même emplacement"))
         }
 
         let directory = target.deletingLastPathComponent()
@@ -247,7 +247,7 @@ public struct Copier {
         if offset > item.size { offset = 0 }
         let free = try files.attributesOfFileSystem(forPath: directory.path)[.systemFreeSize]
         if let free = free as? Int64, free < item.size - offset {
-            throw CopyError("Espace insuffisant sur la destination.")
+            throw CopyError(tr("Espace insuffisant sur la destination."))
         }
 
         let expected = try item.hash ?? FileHasher.sha256(of: origin)
@@ -261,7 +261,7 @@ public struct Copier {
             try files.removeItem(at: partial)
             // Un morceau repris peut être abîmé : on recommence une fois depuis le début.
             if offset == 0 {
-                throw CopyError("La copie relue diffère de l'original (modifié ou mal lu).")
+                throw CopyError(tr("La copie relue diffère de l'original (modifié ou mal lu)."))
             }
             offset = 0
             state.verifying = false

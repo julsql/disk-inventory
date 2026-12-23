@@ -111,11 +111,11 @@ public struct Node: Identifiable, Sendable {
 
     public var status: String {
         if maxDisks == 0 { return "—" }
-        if alone == files { return "Aucune copie" }
-        if alone > 0 { return "\(alone) sur \(files) sans copie" }
-        if fileID != nil { return "Sur \(maxDisks) disques" }
-        let range = minDisks == maxDisks ? "\(maxDisks)" : "\(minDisks) à \(maxDisks)"
-        return "Tout est copié (\(range) disques)"
+        if alone == files { return tr("Aucune copie") }
+        if alone > 0 { return tr("%@ sur %@ sans copie", alone, files) }
+        if fileID != nil { return tr("Sur %@ disques", maxDisks) }
+        let range = minDisks == maxDisks ? "\(maxDisks)" : tr("%@ à %@", minDisks, maxDisks)
+        return tr("Tout est copié (%@ disques)", range)
     }
 }
 

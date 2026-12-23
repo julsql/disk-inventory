@@ -3,7 +3,7 @@ import SQLite3
 
 public struct DatabaseError: LocalizedError {
     public let message: String
-    public var errorDescription: String? { "Base de données : \(message)" }
+    public var errorDescription: String? { tr("Base de données : %@", message) }
 }
 
 private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -119,7 +119,7 @@ public final class Database {
             case let v as Int64: sqlite3_bind_int64(statement, index, v)
             case let v as Double: sqlite3_bind_double(statement, index, v)
             case let v as String: sqlite3_bind_text(statement, index, v, -1, transient)
-            default: throw DatabaseError(message: "type non géré : \(String(describing: value))")
+            default: throw DatabaseError(message: tr("type non géré : %@", String(describing: value)))
             }
         }
         var rows: [T] = []

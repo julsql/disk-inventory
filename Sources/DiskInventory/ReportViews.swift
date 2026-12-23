@@ -5,7 +5,7 @@ struct DiskPicker: View {
     @Environment(AppModel.self) private var model
     let title: String
     @Binding var selection: Int64?
-    var allLabel = "Tous les disques"
+    var allLabel = tr("Tous les disques")
 
     var body: some View {
         Picker(title, selection: $selection) {
@@ -20,7 +20,7 @@ struct DiskPicker: View {
 struct Report<Key: Hashable>: View {
     @Environment(AppModel.self) private var model
     let key: Key
-    var noteTitle = "Info"
+    var noteTitle = tr("Info")
     let query: @Sendable (Database) throws -> [FileRow]
     @State private var rows: [FileRow] = []
     @State private var loading = false
@@ -62,18 +62,18 @@ struct CompareView: View {
 
     private func label(_ kind: Comparison) -> String {
         switch kind {
-        case .onlyFirst: "Seulement sur \(name(first, "A"))"
-        case .onlySecond: "Seulement sur \(name(second, "B"))"
-        case .common: "Sur les deux"
-        case .conflicts: "Même chemin, contenu différent"
+        case .onlyFirst: tr("Seulement sur %@", name(first, "A"))
+        case .onlySecond: tr("Seulement sur %@", name(second, "B"))
+        case .common: tr("Sur les deux")
+        case .conflicts: tr("Même chemin, contenu différent")
         }
     }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                DiskPicker(title: "Disque A", selection: $first, allLabel: "Choisir…")
-                DiskPicker(title: "Disque B", selection: $second, allLabel: "Choisir…")
+                DiskPicker(title: tr("Disque A"), selection: $first, allLabel: tr("Choisir…"))
+                DiskPicker(title: tr("Disque B"), selection: $second, allLabel: tr("Choisir…"))
             }
             .padding(8)
             if let first, let second, first != second {
@@ -83,15 +83,15 @@ struct CompareView: View {
                 }
                 .padding(.horizontal, 8)
                 Report(key: [String(first), String(second), kind.rawValue],
-                       noteTitle: kind == .common ? "Chemin sur l'autre disque" : "Info") {
+                       noteTitle: kind == .common ? tr("Chemin sur l'autre disque") : tr("Info")) {
                     [kind] in try $0.compare(first, second, kind)
                 }
             } else {
                 ContentUnavailableView(
-                    "Choisissez deux disques scannés", systemImage: "arrow.left.arrow.right")
+                    tr("Choisissez deux disques scannés"), systemImage: "arrow.left.arrow.right")
             }
         }
-        .navigationTitle("Comparer")
+        .navigationTitle(tr("Comparer"))
         .onAppear {
             if first == nil, model.disks.count >= 2 {
                 first = model.disks[0].id
@@ -106,27 +106,27 @@ struct UnprotectedView: View {
     @State private var minimum = 2
 
     private var stepper: some View {
-        Stepper("Sur moins de \(minimum) disques", value: $minimum, in: 2...6)
+        Stepper(tr("Sur moins de %@ disques", minimum), value: $minimum, in: 2...6)
     }
 
     var body: some View {
         VStack(spacing: 0) {
             ViewThatFits(in: .horizontal) {
                 HStack {
-                    DiskPicker(title: "Disque", selection: $disk)
+                    DiskPicker(title: tr("Disque"), selection: $disk)
                     stepper.fixedSize()
                 }
                 VStack(alignment: .leading) {
-                    DiskPicker(title: "Disque", selection: $disk)
+                    DiskPicker(title: tr("Disque"), selection: $disk)
                     stepper
                 }
             }
             .padding(8)
-            Report(key: [disk ?? -1, Int64(minimum)], noteTitle: "Présent sur") {
+            Report(key: [disk ?? -1, Int64(minimum)], noteTitle: tr("Présent sur")) {
                 [disk, minimum] in try $0.underReplicated(disk: disk, minimumDisks: minimum)
             }
         }
-        .navigationTitle("Non copiés")
+        .navigationTitle(tr("Non copiés"))
     }
 }
 
@@ -135,12 +135,12 @@ struct DuplicatesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            DiskPicker(title: "Disque", selection: $disk).padding(8)
-            Report(key: disk, noteTitle: "Sur ce disque") {
+            DiskPicker(title: tr("Disque"), selection: $disk).padding(8)
+            Report(key: disk, noteTitle: tr("Sur ce disque")) {
                 [disk] in try $0.duplicates(disk: disk)
             }
         }
-        .navigationTitle("Doublons sur un même disque")
+        .navigationTitle(tr("Doublons sur un même disque"))
     }
 }
 
@@ -150,7 +150,7 @@ struct SearchView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Nom, dossier ou hash, puis Entrée", text: $text)
+            TextField(tr("Nom, dossier ou hash, puis Entrée"), text: $text)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { submitted = text }
                 .padding(8)
@@ -158,7 +158,7 @@ struct SearchView: View {
                 submitted.isEmpty ? [] : try $0.search(submitted)
             }
         }
-        .navigationTitle("Recherche")
+        .navigationTitle(tr("Recherche"))
     }
 }
 
@@ -168,11 +168,11 @@ struct ProblemsView: View {
 
     var body: some View {
         VSplitView {
-            Report(key: 0, noteTitle: "Problème") { try $0.problems() }
+            Report(key: 0, noteTitle: tr("Problème")) { try $0.problems() }
                 .frame(minHeight: 150)
             if !failures.isEmpty {
                 VStack(alignment: .leading) {
-                    Text("\(failures.count) fichiers non copiés").font(.headline).padding(.horizontal, 8)
+                    Text(tr("%@ fichiers non copiés", failures.count)).font(.headline).padding(.horizontal, 8)
                     FailureList(failures: failures)
                 }
                 .frame(minHeight: 100)
@@ -181,6 +181,6 @@ struct ProblemsView: View {
         .task(id: model.revision) {
             failures = await model.load { try $0.copyFailures() } ?? []
         }
-        .navigationTitle("Problèmes")
+        .navigationTitle(tr("Problèmes"))
     }
 }

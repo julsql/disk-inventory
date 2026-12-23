@@ -13,8 +13,8 @@ struct StatsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Picker("Disque", selection: $disk) {
-                        Text("Tous les disques").tag(String?.none)
+                    Picker(tr("Disque"), selection: $disk) {
+                        Text(tr("Tous les disques")).tag(String?.none)
                         ForEach(model.disks) { Text($0.name).tag(String?.some($0.uuid)) }
                     }
                     .fixedSize()
@@ -25,11 +25,11 @@ struct StatsView: View {
                     HStack(spacing: 12) { tiles }.fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: 12) { tiles }
                 }
-                bars("Redondance", [stats.unsaved, stats.twice, stats.more, stats.unknown])
-                bars("Par type", stats.categories)
-                bars("Formats les plus lourds", stats.formats)
+                bars(tr("Redondance"), [stats.unsaved, stats.twice, stats.more, stats.unknown])
+                bars(tr("Par type"), stats.categories)
+                bars(tr("Formats les plus lourds"), stats.formats)
                 if disk == nil, !stats.disks.isEmpty {
-                    GroupBox("Sans copie, par disque") {
+                    GroupBox(tr("Sans copie, par disque")) {
                         VStack(spacing: 8) {
                             ForEach(stats.disks) { share in
                                 bar(share.total.label, share.unsaved, of: share.total.size)
@@ -41,7 +41,7 @@ struct StatsView: View {
             }
             .padding()
         }
-        .navigationTitle("Statistiques")
+        .navigationTitle(tr("Statistiques"))
         .task(id: model.revision) {
             loading = true
             all = await model.load { try $0.allFiles() } ?? []
@@ -57,12 +57,12 @@ struct StatsView: View {
     }
 
     @ViewBuilder private var tiles: some View {
-        tile("Fichiers", "\(stats.total.files)", formatSize(stats.total.size))
-        tile("Sans copie", formatSize(stats.unsaved.size),
-             "\(stats.unsaved.files) fichiers · \(percent(stats.unsaved.size))",
+        tile(tr("Fichiers"), "\(stats.total.files)", formatSize(stats.total.size))
+        tile(tr("Sans copie"), formatSize(stats.unsaved.size),
+             tr("%@ fichiers · %@", stats.unsaved.files, percent(stats.unsaved.size)),
              warning: stats.unsaved.files > 0)
-        tile("Récupérable", formatSize(stats.duplicates.size),
-             "\(stats.duplicates.files) doublons sur un disque")
+        tile(tr("Récupérable"), formatSize(stats.duplicates.size),
+             tr("%@ doublons sur un disque", stats.duplicates.files))
     }
 
     private func percent(_ size: Int64) -> String {
@@ -103,8 +103,9 @@ struct StatsView: View {
     /// Une seule teinte : la longueur porte la valeur, le texte porte l'identité.
     private func bar(_ label: String, _ share: Share, of total: Int64) -> some View {
         let ratio = Double(share.size) / Double(max(total, 1))
-        let detail = "\(formatSize(share.size)) · \(share.files) fichiers · "
-            + ratio.formatted(.percent.precision(.fractionLength(0)))
+        let detail = tr(
+            "%@ · %@ fichiers · %@", formatSize(share.size), share.files,
+            ratio.formatted(.percent.precision(.fractionLength(0))))
         return VStack(alignment: .leading, spacing: 3) {
             HStack {
                 Text(label).lineLimit(1)

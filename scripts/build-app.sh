@@ -14,12 +14,18 @@ app="dist/Inventaire.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp assets/AppIcon.icns "$app/Contents/Resources/"
+# Anglais sur un Mac en anglais, sinon français (langue de développement).
+mkdir "$app/Contents/Resources/fr.lproj"
+printf 'CFBundleName = "Inventaire";\n' > "$app/Contents/Resources/fr.lproj/InfoPlist.strings"
+cp -R assets/en.lproj "$app/Contents/Resources/"
 cp "$bin/DiskInventory" "$app/Contents/MacOS/Inventaire"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleExecutable</key><string>Inventaire</string>
+  <key>CFBundleDevelopmentRegion</key><string>fr</string>
+  <key>CFBundleLocalizations</key><array><string>fr</string><string>en</string></array>
   <key>CFBundleIdentifier</key><string>fr.julsql.disk-inventory</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleName</key><string>Inventaire</string>

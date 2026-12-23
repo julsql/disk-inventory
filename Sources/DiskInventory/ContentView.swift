@@ -3,13 +3,13 @@ import SwiftUI
 
 enum Section: String, CaseIterable, Identifiable {
     case disks = "Disques"
-    case stats = "Statistiques"
     case files = "Tous les fichiers"
     case compare = "Comparer"
     case unprotected = "Non copiés"
     case duplicates = "Doublons"
     case copies = "Copies"
     case search = "Recherche"
+    case stats = "Statistiques"
     case problems = "Problèmes"
 
     var id: Self { self }
@@ -36,12 +36,12 @@ struct ContentView: View {
         @Bindable var model = model
         NavigationSplitView {
             List(Section.allCases, selection: $section) { item in
-                Label(item.rawValue, systemImage: item.icon).tag(item)
+                Label(tr(item.rawValue), systemImage: item.icon).tag(item)
             }
             .navigationSplitViewColumnWidth(min: 140, ideal: 180)
             .safeAreaInset(edge: .bottom) {
                 if let update = model.update {
-                    Button("Passer en \(update.version)") { model.showUpdate = true }
+                    Button(tr("Passer en %@", update.version)) { model.showUpdate = true }
                         .padding(8)
                 }
             }
@@ -79,14 +79,14 @@ struct ContentView: View {
                 UpdateView(release: update)
             }
         }
-        .alert("Erreur", isPresented: Binding(
+        .alert(tr("Erreur"), isPresented: Binding(
             get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
         ) {
             Button("OK") {}
         } message: {
             Text(model.errorMessage ?? "")
         }
-        .alert("Information", isPresented: Binding(
+        .alert(tr("Information"), isPresented: Binding(
             get: { model.infoMessage != nil }, set: { if !$0 { model.infoMessage = nil } })
         ) {
             Button("OK") {}

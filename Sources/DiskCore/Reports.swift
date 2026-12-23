@@ -117,12 +117,12 @@ extension Database {
                 where: "\(base) AND EXISTS(\(onOther))", [other, own, other])
         case .conflicts:
             return try files(
-                note: "'contenu différent sur l''autre disque'",
+                note: "?",
                 where: """
                     \(base) AND EXISTS(SELECT 1 FROM files o
                       WHERE o.disk_id=? AND o.path=f.path AND o.hash<>f.hash)
                     """,
-                [own, other])
+                [tr("contenu différent sur l'autre disque"), own, other])
         }
     }
 
@@ -147,10 +147,10 @@ extension Database {
     public func duplicates(disk: Int64?) throws -> [FileRow] {
         let count = "(SELECT COUNT(*) FROM files o WHERE o.hash=f.hash AND o.disk_id=f.disk_id)"
         return try files(
-            note: "\(count) || ' exemplaires'",
+            note: "\(count) || ' ' || ?",
             where: "f.hash IS NOT NULL AND f.size>0 AND (? IS NULL OR f.disk_id=?) AND \(count)>1",
             order: "f.size DESC, f.hash, d.name, f.path",
-            [disk, disk])
+            [tr("exemplaires"), disk, disk])
     }
 
     public func search(_ text: String) throws -> [FileRow] {
@@ -166,8 +166,8 @@ extension Database {
     /// Fichiers illisibles ou dont le contenu a changé sans modification.
     public func problems() throws -> [FileRow] {
         try files(
-            note: "CASE WHEN f.corrupted=1 THEN 'CORROMPU' ELSE f.error END",
-            where: "f.corrupted=1 OR f.error IS NOT NULL", [])
+            note: "CASE WHEN f.corrupted=1 THEN ? ELSE f.error END",
+            where: "f.corrupted=1 OR f.error IS NOT NULL", [tr("CORROMPU")])
     }
 }
 
@@ -176,7 +176,7 @@ public enum Summary {
         func quote(_ value: String) -> String {
             "\"\(value.replacingOccurrences(of: "\"", with: "\"\""))\""
         }
-        let header = "disque;chemin;taille;copies;disques;sha256;modifié;info;média"
+        let header = tr("disque;chemin;taille;copies;disques;sha256;modifié;info;média")
         let lines = rows.map { row in
             [row.diskName, row.path, String(row.size), String(row.copies),
              String(row.diskCount), row.hash,

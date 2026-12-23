@@ -26,28 +26,28 @@ struct CopySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Copier vers un autre disque").font(.headline)
-            Text("\(rows.count) fichiers · \(formatSize(bytes))")
-            Picker("Destination", selection: $destination) {
-                Text("Choisir…").tag(String?.none)
+            Text(tr("Copier vers un autre disque")).font(.headline)
+            Text(tr("%@ fichiers · %@", rows.count, formatSize(bytes)))
+            Picker(tr("Destination"), selection: $destination) {
+                Text(tr("Choisir…")).tag(String?.none)
                 ForEach(candidates) {
-                    Text("\($0.name) (\(formatSize($0.free)) libres)").tag(String?.some($0.uuid))
+                    Text(tr("%@ (%@ libres)", $0.name, formatSize($0.free))).tag(String?.some($0.uuid))
                 }
             }
-            TextField("Dossier sur la destination (vide : racine)", text: $folder)
-            Toggle("Ignorer les contenus déjà présents sur la destination", isOn: $skipExisting)
+            TextField(tr("Dossier sur la destination (vide : racine)"), text: $folder)
+            Toggle(tr("Ignorer les contenus déjà présents sur la destination"), isOn: $skipExisting)
             if candidates.isEmpty {
-                Text("Branchez un autre disque.").foregroundStyle(.orange)
+                Text(tr("Branchez un autre disque.")).foregroundStyle(.orange)
             } else if let chosen, chosen.free < bytes {
-                Text("Espace probablement insuffisant sur \(chosen.name).")
+                Text(tr("Espace probablement insuffisant sur %@.", chosen.name))
                     .foregroundStyle(.orange)
             }
-            Text("L'arborescence est conservée. Aucun fichier existant n'est écrasé.")
+            Text(tr("L'arborescence est conservée. Aucun fichier existant n'est écrasé."))
                 .foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button("Annuler", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Copier") {
+                Button(tr("Annuler"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Copier")) {
                     if let chosen {
                         model.copy(rows, to: chosen, folder: folder, skipExisting: skipExisting)
                     }
@@ -61,8 +61,8 @@ struct CopySheet: View {
         .frame(width: 400)
         .onAppear {
             destination = candidates.first?.uuid
-            folder = "Copie de " + (Set(request.rows.map(\.diskName)).sorted().first ?? "")
-            if sources.count > 1 { folder = "Copies" }
+            folder = tr("Copie de ") + (Set(request.rows.map(\.diskName)).sorted().first ?? "")
+            if sources.count > 1 { folder = tr("Copies") }
         }
     }
 }
@@ -74,16 +74,16 @@ struct CopiesView: View {
         Group {
             if model.copies.isEmpty {
                 ContentUnavailableView(
-                    "Aucune copie", systemImage: "doc.on.doc.fill",
+                    tr("Aucune copie"), systemImage: "doc.on.doc.fill",
                     description: Text(
-                        "Sélectionnez des fichiers ou des dossiers dans une liste, puis « Copier vers… »."))
+                        tr("Sélectionnez des fichiers ou des dossiers dans une liste, puis « Copier vers… ».")))
             } else {
                 ScrollView {
                     VStack(spacing: 12) { ForEach(model.copies) { card($0) } }.padding()
                 }
             }
         }
-        .navigationTitle("Copies")
+        .navigationTitle(tr("Copies"))
     }
 
     private func card(_ job: CopyJob) -> some View {
@@ -99,21 +99,21 @@ struct CopiesView: View {
                         .truncationMode(.middle)
                     Spacer(minLength: 8)
                     if running || job.status == .waiting {
-                        Button("Pause", systemImage: "pause.fill") { model.pauseCopy(job.id) }
-                            .help("Mettre en pause")
+                        Button(tr("Pause"), systemImage: "pause.fill") { model.pauseCopy(job.id) }
+                            .help(tr("Mettre en pause"))
                     } else if job.pending > 0 {
-                        Button("Reprendre", systemImage: "play.fill") { model.resumeCopy(job.id) }
-                            .help("Reprendre")
+                        Button(tr("Reprendre"), systemImage: "play.fill") { model.resumeCopy(job.id) }
+                            .help(tr("Reprendre"))
                     }
                     if job.failed > 0, !running {
-                        Button("Réessayer les échecs", systemImage: "arrow.clockwise") {
+                        Button(tr("Réessayer les échecs"), systemImage: "arrow.clockwise") {
                             model.retryCopy(job.id)
                         }
-                        .help("Réessayer les échecs")
+                        .help(tr("Réessayer les échecs"))
                     }
                     if !running {
-                        Button("Retirer", systemImage: "trash") { model.deleteCopy(job) }
-                            .help("Retirer de la liste (les fichiers copiés restent)")
+                        Button(tr("Retirer"), systemImage: "trash") { model.deleteCopy(job) }
+                            .help(tr("Retirer de la liste (les fichiers copiés restent)"))
                     }
                 }
                 .labelStyle(.iconOnly)
@@ -121,14 +121,14 @@ struct CopiesView: View {
                              total: Double(max(job.totalBytes, 1)))
                 Text(status(job, progress: progress))
                 if let progress {
-                    Text((progress.verifying ? "Vérification : " : "") + progress.currentPath)
+                    Text((progress.verifying ? tr("Vérification : ") : "") + progress.currentPath)
                         .font(.caption)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .help(progress.currentPath)
                 }
                 if job.failed > 0 {
-                    Button("\(job.failed) fichiers non copiés") {
+                    Button(tr("%@ fichiers non copiés", job.failed)) {
                         model.failureReport = job.id
                     }
                     .foregroundStyle(.orange)
@@ -140,20 +140,20 @@ struct CopiesView: View {
 
     private func status(_ job: CopyJob, progress: CopyProgress?) -> String {
         let files = progress?.doneFiles ?? job.total - job.pending
-        var text = "\(files)/\(job.total) fichiers · "
-            + "\(formatSize(progress?.doneBytes ?? job.doneBytes)) / \(formatSize(job.totalBytes))"
+        var text = tr("%@/%@ fichiers · %@ / %@", files, job.total, formatSize(progress?.doneBytes ?? job.doneBytes), formatSize(job.totalBytes))
         if let progress {
             let speed = Double(progress.writtenBytes)
                 / max(Date().timeIntervalSince(model.copyStarted), 1)
             if speed > 1_000_000 {
                 let left = Double(max(job.totalBytes - progress.doneBytes, 0)) / speed
-                text += " · \(formatSize(Int64(speed)))/s · reste "
-                    + Duration.seconds(left).formatted(.units(allowed: [.hours, .minutes]))
+                text += tr(
+                    " · %@/s · reste %@", formatSize(Int64(speed)),
+                    Duration.seconds(left).formatted(.units(allowed: [.hours, .minutes])))
             }
         } else {
-            text += " · \(job.status.rawValue)"
+            text += " · \(tr(job.status.rawValue))"
         }
-        if job.skipped > 0 { text += " · \(job.skipped) déjà présents" }
+        if job.skipped > 0 { text += tr(" · %@ déjà présents", job.skipped) }
         return text
     }
 }
@@ -168,7 +168,7 @@ struct FailureList: View {
                 Text("\(failure.source)/\(failure.path)")
                     .textSelection(.enabled)
                     .help("/Volumes/\(failure.source)/\(failure.path)")
-                Text("vers \(failure.destination) : \(failure.message)")
+                Text(tr("vers %@ : %@", failure.destination, failure.message))
                     .foregroundStyle(.orange)
             }
         }
@@ -183,16 +183,16 @@ struct FailureSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(failures.count) fichiers n'ont pas pu être copiés").font(.headline)
+            Text(tr("%@ fichiers n'ont pas pu être copiés", failures.count)).font(.headline)
             FailureList(failures: failures)
             HStack {
-                Button("Réessayer") {
+                Button(tr("Réessayer")) {
                     model.retryCopy(job)
                     dismiss()
                 }
                 .disabled(failures.isEmpty)
                 Spacer()
-                Button("Fermer") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button(tr("Fermer")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
         }
         .padding()
