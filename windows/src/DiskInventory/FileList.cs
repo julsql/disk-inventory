@@ -107,7 +107,7 @@ public sealed class FileList : UserControl
         _files.Columns.Add(_diskColumn = Column(Tr("Disque"), "Row.DiskName", 110));
         _files.Columns.Add(_pathColumn = Column(Tr("Chemin"), "Row.Path", 1, tip: "Row.FullPath", star: true));
         _files.Columns.Add(Column(Tr("Taille"), "Size", 80, sort: "Row.Size"));
-        _files.Columns.Add(_copiesColumn = Column(Tr("Copies"), "Copies", 60, sort: "Row.Copies"));
+        _files.Columns.Add(_copiesColumn = Column(Tr("Copies"), "Copies", 72, sort: "Row.Copies"));
         _files.Columns.Add(Column(Tr("Disques"), "Row.DiskCount", 60, warning: true));
         _files.Columns.Add(_note = Column(noteTitle, "Row.Note", 150, tip: "Row.Note"));
         _files.Columns.Add(_media = Column(Tr("Média"), "Row.Media", 150, tip: "Row.Media"));
@@ -285,6 +285,7 @@ public sealed class FileList : UserControl
         var name = new FrameworkElementFactory(typeof(TextBlock));
         name.SetBinding(TextBlock.TextProperty, new Binding(tree ? "Node.Name" : "Row.Name") { Mode = BindingMode.OneWay });
         name.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+        name.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
         row.AppendChild(name);
         return new DataGridTemplateColumn
         {
