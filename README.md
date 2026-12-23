@@ -25,6 +25,14 @@ vignettes de Photos (régénérées par Photos).
 Vues : tous les fichiers (filtres, nombre de copies, arborescence par dossier), comparaison de deux
 disques, non copiés, doublons, recherche, fichiers illisibles ou corrompus.
 
+Doublons : dossiers au contenu identique, dossiers dont chaque fichier existe aussi ailleurs, puis
+fichiers isolés, avec tous leurs emplacements. Par défaut seuls les exemplaires d'un même disque
+comptent ; les copies entre disques (sauvegardes) s'ajoutent sur demande.
+
+Depuis cette vue, un exemplaire peut être mis à la corbeille. La suppression est refusée si le
+dossier a changé depuis le scan, ou si un de ses fichiers n'a pas d'autre exemplaire vérifié sur un
+disque branché.
+
 - Partage : boutons Exporter / Importer / AirDrop (Mac) ou Partager (Windows). Le fichier
   `.inventaire` (une base SQLite) s'échange entre Mac et Windows. Il contient les chemins et les
   coordonnées GPS des photos.

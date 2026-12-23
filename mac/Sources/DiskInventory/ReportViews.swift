@@ -130,20 +130,6 @@ struct UnprotectedView: View {
     }
 }
 
-struct DuplicatesView: View {
-    @State private var disk: Int64?
-
-    var body: some View {
-        VStack(spacing: 0) {
-            DiskPicker(title: tr("Disque"), selection: $disk).padding(8)
-            Report(key: disk, noteTitle: tr("Sur ce disque")) {
-                [disk] in try $0.duplicates(disk: disk)
-            }
-        }
-        .navigationTitle(tr("Doublons sur un même disque"))
-    }
-}
-
 struct SearchView: View {
     @State private var text = ""
     @State private var submitted = ""

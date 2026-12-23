@@ -15,3 +15,5 @@
 "La mise à jour est corrompue ou incomplète." = "The update is corrupted or incomplete.";
 "Disque (%@)" = "Disk (%@)";
 "Mise à jour" = "Update";
+"Suppression annulée." = "Deletion cancelled.";
+"Impossible de supprimer %@ (erreur %@)." = "Cannot delete %@ (error %@).";

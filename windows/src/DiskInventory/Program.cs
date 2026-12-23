@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Windows;
@@ -23,6 +24,7 @@ internal static class Program
             Forward(files);
             return;
         }
+        LanguageSetting.Apply(LanguageSetting.Current());
         var app = new Application();
 #pragma warning disable WPF0001 // thème Windows 11, clair ou sombre selon le système
         app.ThemeMode = ThemeMode.System;
@@ -44,6 +46,10 @@ internal static class Program
         };
         _ = Listen(model, window);
         app.Run(window);
+        if (!window.Restart) return;
+        // Libéré avant de relancer, sinon la nouvelle instance se croit en double.
+        mutex.ReleaseMutex();
+        Process.Start(Environment.ProcessPath!);
     }
 
     private static void Forward(List<string> files)

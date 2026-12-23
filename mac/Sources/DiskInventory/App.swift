@@ -41,11 +41,39 @@ struct DiskInventoryApp: App {
                 }
         }
         .commands {
+            // Titre bilingue : il doit se trouver même sans comprendre la langue affichée.
+            CommandMenu("Langue / Language") {
+                Picker("Langue / Language", selection: Binding(
+                    get: { AppLanguage.current() }, set: { change(to: $0) })
+                ) {
+                    Text("Automatique / System").tag(AppLanguage.system)
+                    Text("Français").tag(AppLanguage.fr)
+                    Text("English").tag(AppLanguage.en)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
             CommandGroup(after: .appInfo) {
                 Button(tr("Rechercher les mises à jour…")) {
                     Task { await delegate.model.checkForUpdate(silent: false) }
                 }
             }
+        }
+    }
+
+    /// Redémarre l'app pour appliquer la langue, sauf pendant un scan ou une copie.
+    private func change(to language: AppLanguage) {
+        guard language != AppLanguage.current() else { return }
+        language.save()
+        if delegate.model.isBusy {
+            delegate.model.infoMessage = tr("La langue sera appliquée au prochain lancement.")
+            return
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) {
+            _, error in
+            if error == nil { Task { @MainActor in NSApp.terminate(nil) } }
         }
     }
 }

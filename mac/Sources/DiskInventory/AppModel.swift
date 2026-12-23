@@ -128,6 +128,33 @@ final class AppModel {
         refreshUnmounted()
     }
 
+    /// Une seule suppression à la fois : chacune compte sur les exemplaires que l'autre garde.
+    private(set) var isDeleting = false
+
+    func trash(_ location: DuplicateLocation, files: Int, size: Int64) {
+        guard !isBusy, !isDeleting else { return }
+        let alert = NSAlert()
+        alert.messageText = tr("Mettre « %@ » à la corbeille ?", (location.path as NSString).lastPathComponent)
+        alert.informativeText = tr(
+            "%@\n%@ fichiers · %@\n\nL'autre exemplaire est vérifié avant la suppression. La place est libérée quand la corbeille est vidée.",
+            "\(location.diskName)/\(location.path)", files, formatSize(size))
+        alert.addButton(withTitle: tr("Mettre à la corbeille"))
+        alert.addButton(withTitle: tr("Annuler"))
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        isDeleting = true
+        let roots = Dictionary(
+            (volumes + folders).map { ($0.uuid, $0.root) }, uniquingKeysWith: { first, _ in first })
+        Task {
+            await load {
+                try $0.delete(disk: location.diskUUID, path: location.path, roots: roots) {
+                    try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
+                }
+            }
+            isDeleting = false
+            refresh()
+        }
+    }
+
     func load<T: Sendable>(_ work: @escaping @Sendable (Database) throws -> T) async -> T? {
         do {
             return try await Task.detached { try work(Database()) }.value

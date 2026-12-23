@@ -5,6 +5,8 @@ using System.Windows;
 using System.Windows.Interop;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
+using DiskCore;
+using static DiskCore.L10n;
 
 namespace DiskInventory;
 
@@ -35,6 +37,42 @@ internal static class Explorer
 
     [DllImport("shell32.dll")]
     private static extern int SHOpenFolderAndSelectItems(nint folder, uint count, nint[] items, uint flags);
+}
+
+internal static class RecycleBin
+{
+    private const uint Delete = 3;
+    // Annulable, sans confirmation, sauf si Windows devait supprimer définitivement.
+    private const ushort AllowUndo = 0x40, NoConfirmation = 0x10, WarnBeforeNuke = 0x4000;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct Operation
+    {
+        public nint Window;
+        public uint Function;
+        public string From;
+        public string? To;
+        public ushort Flags;
+        public bool Aborted;
+        public nint Mappings;
+        public string? Title;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHFileOperationW(ref Operation operation);
+
+    public static void Send(string path)
+    {
+        var operation = new Operation
+        {
+            Window = new WindowInteropHelper(Application.Current.MainWindow).Handle,
+            Function = Delete, From = path + '\0', // liste terminée par deux zéros
+            Flags = AllowUndo | NoConfirmation | WarnBeforeNuke,
+        };
+        var code = SHFileOperationW(ref operation);
+        if (operation.Aborted) throw new DiskException(Tr("Suppression annulée."));
+        if (code != 0) throw new DiskException(Tr("Impossible de supprimer %@ (erreur %@).", path, code));
+    }
 }
 
 internal static class Sharing

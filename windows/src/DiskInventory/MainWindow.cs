@@ -26,7 +26,7 @@ public sealed class MainWindow : Window
             (Tr("Tous les fichiers"), "\uE8FD", () => ReportViews.AllFiles(model)),
             (Tr("Comparer"), "\uE8AB", () => ReportViews.Compare(model)),
             (Tr("Non copiés"), "\uEA18", () => ReportViews.Unprotected(model)),
-            (Tr("Doublons"), "\uE8C8", () => ReportViews.Duplicates(model)),
+            (Tr("Doublons"), "\uE8C8", () => new DuplicatesView(model)),
             (Tr("Copies"), "\uE77F", () => new CopiesView(model)),
             (Tr("Recherche"), "\uE721", () => ReportViews.Search(model)),
             (Tr("Statistiques"), "\uE9D2", () => new StatsView(model)),
@@ -67,6 +67,9 @@ public sealed class MainWindow : Window
         sidebar.Children.Add(footer);
         sidebar.Children.Add(menu);
         var layout = new DockPanel();
+        var bar = LanguageMenu(model);
+        DockPanel.SetDock(bar, Dock.Top);
+        layout.Children.Add(bar);
         DockPanel.SetDock(sidebar, Dock.Left);
         layout.Children.Add(sidebar);
         layout.Children.Add(content);
@@ -87,6 +90,40 @@ public sealed class MainWindow : Window
             Dialogs.Alert(Tr("Un scan ou une copie est en cours"), Tr(
                 "Impossible de fermer l'application. Attendez la fin, ou arrêtez le scan (« Arrêter ») ou mettez la copie en pause avant de quitter."));
         };
+    }
+
+    /// Vrai quand l'app doit se relancer après sa fermeture.
+    internal bool Restart { get; private set; }
+
+    // Titre bilingue : il doit se trouver même sans comprendre la langue affichée.
+    private Menu LanguageMenu(AppModel model)
+    {
+        var root = new MenuItem { Header = "Langue / Language" };
+        foreach (var (language, title) in new[]
+        {
+            (AppLanguage.System, "Automatique / System"), (AppLanguage.Fr, "Français"),
+            (AppLanguage.En, "English"),
+        })
+        {
+            var item = new MenuItem { Header = title, IsChecked = LanguageSetting.Current() == language };
+            item.Click += (_, _) =>
+            {
+                if (LanguageSetting.Current() == language) return;
+                LanguageSetting.Save(language);
+                foreach (MenuItem other in root.Items) other.IsChecked = other == item;
+                if (model.IsBusy)
+                {
+                    Dialogs.Alert(title, Tr("La langue sera appliquée au prochain lancement."));
+                    return;
+                }
+                Restart = true;
+                Close();
+            };
+            root.Items.Add(item);
+        }
+        var menu = new Menu();
+        menu.Items.Add(root);
+        return menu;
     }
 
     private IntPtr Hook(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)

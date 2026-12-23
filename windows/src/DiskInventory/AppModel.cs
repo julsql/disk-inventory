@@ -129,6 +129,30 @@ public sealed partial class AppModel
         Refresh();
     }
 
+    /// Une seule suppression à la fois : chacune compte sur les exemplaires que l'autre garde.
+    public bool IsDeleting { get; private set; }
+
+    public async void Trash(DuplicateLocation location, int files, long size)
+    {
+        if (IsBusy || IsDeleting) return;
+        var message = Tr(
+            "%@\n%@ fichiers · %@\n\nL'autre exemplaire est vérifié avant la suppression. La place est libérée quand la corbeille est vidée.",
+            $"{location.DiskName}/{location.Path}", files, L10n.Size(size));
+        if (!Dialogs.Confirm(Tr("Mettre « %@ » à la corbeille ?", location.Path.Split('/')[^1]),
+                message, Tr("Mettre à la corbeille"))) return;
+        IsDeleting = true;
+        Changed?.Invoke();
+        var roots = Volumes.Concat(Folders).DistinctBy(v => v.Uuid).ToDictionary(v => v.Uuid, v => v.Root);
+        await Load(database =>
+        {
+            database.Delete(location.DiskUuid, location.Path, roots,
+                target => _dispatcher.Invoke(() => RecycleBin.Send(target)));
+            return location;
+        });
+        IsDeleting = false;
+        Refresh();
+    }
+
     public async Task<T?> Load<T>(Func<Database, T> work) where T : class
     {
         try

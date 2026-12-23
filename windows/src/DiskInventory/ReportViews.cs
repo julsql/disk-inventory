@@ -115,14 +115,6 @@ internal static class ReportViews
         return Ui.Fill(bar, report);
     }
 
-    public static FrameworkElement Duplicates(AppModel model)
-    {
-        var report = new Report(model, d => d.Duplicates(null), Tr("Sur ce disque"));
-        var bar = Bar(Ui.Text(Tr("Disque")),
-            DiskPicker(model, Tr("Tous les disques"), null, v => report.Show(d => d.Duplicates(v))));
-        return Ui.Fill(bar, report);
-    }
-
     public static FrameworkElement Search(AppModel model)
     {
         var report = new Report(model, _ => []);
