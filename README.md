@@ -2,7 +2,16 @@
 
 Inventorie des disques externes (nom, chemin, taille, dates, SHA-256, EXIF, vidéo/audio) dans une
 base SQLite, pour repérer copies, doublons et fichiers non sauvegardés, même disque débranché.
-Lecture seule : aucun fichier des disques n'est modifié.
+L'inventaire ne modifie aucun fichier. Seule la copie, lancée à la demande, écrit sur le disque de
+destination : elle ne touche jamais à la source et n'écrase rien.
+
+## Copier vers un autre disque
+
+Sélectionner des fichiers ou des dossiers (vue « Dossiers »), puis « Copier vers… ». La copie est
+relue et comparée par SHA-256, reprend là où elle s'est arrêtée après un débranchement, et liste les
+fichiers qui n'ont pas pu être copiés (vues « Copies » et « Problèmes »). Seuls les fichiers
+inventoriés sont copiés : ni les fichiers système ignorés, ni les liens symboliques, ni les
+vignettes de Photos (régénérées par Photos).
 
 Vues : tous les fichiers (filtres, nombre de copies, arborescence par dossier), comparaison de deux
 disques, non copiés, doublons, recherche, fichiers illisibles ou corrompus.
