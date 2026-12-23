@@ -20,7 +20,8 @@ struct FileList: View {
     @State private var tree: [Node] = []
     @State private var width: CGFloat = 1200
     @State private var columns = TableColumnCustomization<FileRow>()
-    @State private var treeColumns = TableColumnCustomization<Node>()
+    @State private var treeColumns = TableColumnCustomization<VisibleNode>()
+    @State private var expanded = Set<Node.ID>()
     private static let limit = 5000
 
     var body: some View {
@@ -146,27 +147,28 @@ struct FileList: View {
     }
 
     private var folders: some View {
+        // Arborescence aplatie à la main : celle de `Table` ne se déplie pas en profondeur.
         Table(
-            tree, children: \.children, selection: $treeSelection,
+            Tree.visible(tree, expanded: expanded), selection: $treeSelection,
             columnCustomization: $treeColumns
         ) {
-            TableColumn("") { node in
-                OpenButton(url: model.url(disk: node.diskUUID, path: node.relativePath))
+            TableColumn("") { row in
+                OpenButton(url: model.url(disk: row.node.diskUUID, path: row.node.relativePath))
             }
             .width(24)
-            TableColumn("Nom") { node in
-                Label(
-                    node.name,
-                    systemImage: node.fileID == nil ? "folder" : Category.of(node.name).icon)
-                    .fullPathHelp(node.path)
+            TableColumn("Nom") { row in
+                nameCell(row)
             }
             .width(min: 130, ideal: 350)
-            TableColumn("Copies") { node in
-                Text(node.status).foregroundStyle(node.alone > 0 ? Color.orange : Color.primary)
+            TableColumn("Copies") { row in
+                Text(row.node.status)
+                    .foregroundStyle(row.node.alone > 0 ? Color.orange : Color.primary)
             }
             .width(min: 100, ideal: 220)
-            TableColumn("Fichiers") { Text("\($0.files)") }.width(60).customizationID("files")
-            TableColumn("Taille") { Text(formatSize($0.size)) }.width(80).customizationID("size")
+            TableColumn("Fichiers") { Text("\($0.node.files)") }.width(60).customizationID("files")
+            TableColumn("Taille") { Text(formatSize($0.node.size)) }
+                .width(80)
+                .customizationID("size")
         }
         .contextMenu(forSelectionType: Node.ID.self) { ids in
             Button("Afficher dans le Finder") { model.reveal(urls(Tree.selected(ids, in: tree))) }
@@ -177,7 +179,38 @@ struct FileList: View {
             Button("Copier vers un autre disque…") {
                 request(Tree.rows(under: Tree.selected(ids, in: tree), in: filtered))
             }
+        } primaryAction: { ids in
+            // Double-clic : déplie un dossier, montre un fichier dans le Finder.
+            let nodes = Tree.selected(ids, in: tree)
+            nodes.filter { $0.children != nil }.forEach { toggle($0.id) }
+            let files = urls(nodes.filter { $0.children == nil })
+            if !files.isEmpty { model.reveal(files) }
         }
+    }
+
+    private func nameCell(_ row: VisibleNode) -> some View {
+        let node = row.node
+        let open = expanded.contains(node.id)
+        return HStack(spacing: 4) {
+            Button {
+                toggle(node.id)
+            } label: {
+                Image(systemName: open ? "chevron.down" : "chevron.right").frame(width: 12)
+            }
+            .buttonStyle(.borderless)
+            .help(open ? "Replier" : "Déplier")
+            .opacity(node.children == nil ? 0 : 1)
+            .disabled(node.children == nil)
+            Label(
+                node.name,
+                systemImage: node.fileID == nil ? "folder" : Category.of(node.name).icon)
+                .fullPathHelp(node.path)
+        }
+        .padding(.leading, CGFloat(row.depth) * 16)
+    }
+
+    private func toggle(_ id: Node.ID) {
+        if expanded.remove(id) == nil { expanded.insert(id) }
     }
 
     private var files: some View {

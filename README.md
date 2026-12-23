@@ -5,6 +5,13 @@ base SQLite, pour repérer copies, doublons et fichiers non sauvegardés, même 
 L'inventaire ne modifie aucun fichier. Seule la copie, lancée à la demande, écrit sur le disque de
 destination : elle ne touche jamais à la source et n'écrase rien.
 
+## Dossiers du Mac et statistiques
+
+« Scanner un dossier de ce Mac… » inventorie un dossier comme un disque. Les dossiers d'un même Mac
+ne comptent pas comme des copies les uns des autres ; la bibliothèque du dossier personnel et les
+fichiers restés dans iCloud sont ignorés. L'onglet « Statistiques » montre la répartition par type et
+format, la redondance et les doublons.
+
 ## Copier vers un autre disque
 
 Sélectionner des fichiers ou des dossiers (vue « Dossiers »), puis « Copier vers… ». La copie est

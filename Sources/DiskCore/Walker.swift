@@ -35,8 +35,14 @@ enum Walker {
         .contentModificationDateKey, .creationDateKey,
     ]
 
+    private static func isDataless(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0 && info.st_flags & UInt32(SF_DATALESS) != 0
+    }
+
     /// Lève une erreur si la racine est illisible ; les sous-dossiers illisibles sont listés.
-    static func walk(_ root: URL) throws -> (entries: [Entry], unreadable: [String]) {
+    /// - Parameter skipping: chemins relatifs à ne pas parcourir.
+    static func walk(_ root: URL, skipping: Set<String> = []) throws -> (entries: [Entry], unreadable: [String]) {
         var entries: [Entry] = []
         var unreadable: [String] = []
         var stack: [(URL, String)] = [(root, "")]
@@ -54,7 +60,9 @@ enum Walker {
             for url in children {
                 let name = url.lastPathComponent.precomposedStringWithCanonicalMapping
                 let path = prefix.isEmpty ? name : "\(prefix)/\(name)"
-                if Exclusions.isExcluded(name: name, path: path) { continue }
+                if Exclusions.isExcluded(name: name, path: path) || skipping.contains(path) { continue }
+                // Fichiers restés dans iCloud : les lire les téléchargerait.
+                if isDataless(url) { continue }
                 guard let values = try? url.resourceValues(forKeys: Set(keys)) else {
                     unreadable.append(path)
                     continue

@@ -22,7 +22,9 @@ public struct FileRow: Identifiable, Hashable, Sendable {
     public let diskName: String
     public let path: String
     /// Chemin absolu quand le disque est monté sous son nom.
-    public var fullPath: String { "/Volumes/\(diskName)/\(path)" }
+    public var fullPath: String {
+        "\(LocalSource.path(of: diskUUID) ?? "/Volumes/\(diskName)")/\(path)"
+    }
     public let name: String
     public let size: Int64
     public let hash: String
@@ -72,8 +74,10 @@ extension Database {
               f.taken_at, f.camera, f.width, f.height, f.duration, f.codec, c.copies, c.disks
             FROM files f JOIN disks d ON d.id=f.disk_id
             LEFT JOIN (
-              SELECT hash, COUNT(*) AS copies, COUNT(DISTINCT disk_id) AS disks FROM files
-              WHERE hash IS NOT NULL AND size>0 GROUP BY hash) c ON c.hash=f.hash
+              SELECT y.hash, COUNT(*) AS copies,
+                COUNT(DISTINCT COALESCE(x.device, x.uuid)) AS disks
+              FROM files y JOIN disks x ON x.id=y.disk_id
+              WHERE y.hash IS NOT NULL AND y.size>0 GROUP BY y.hash) c ON c.hash=f.hash
             WHERE \(condition) ORDER BY \(order)
             """, values) { row in
             var media: [String] = []
@@ -124,7 +128,10 @@ extension Database {
 
     /// Fichiers dont le contenu est présent sur moins de `minimumDisks` disques.
     public func underReplicated(disk: Int64?, minimumDisks: Int) throws -> [FileRow] {
-        let count = "(SELECT COUNT(DISTINCT o.disk_id) FROM files o WHERE o.hash=f.hash)"
+        let count = """
+            (SELECT COUNT(DISTINCT COALESCE(x.device, x.uuid))
+             FROM files o JOIN disks x ON x.id=o.disk_id WHERE o.hash=f.hash)
+            """
         return try files(
             note: """
                 (SELECT group_concat(DISTINCT x.name) FROM files o JOIN disks x ON x.id=o.disk_id

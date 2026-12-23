@@ -61,12 +61,13 @@ public struct Scanner {
 
     private func register(_ volume: Volume) throws -> (Int64, Int64) {
         try database.execute("""
-            INSERT INTO disks(uuid, name, filesystem, capacity, free, status, scan_seq)
-            VALUES(?, ?, ?, ?, ?, 'en cours', 1)
+            INSERT INTO disks(uuid, name, filesystem, capacity, free, device, status, scan_seq)
+            VALUES(?, ?, ?, ?, ?, ?, 'en cours', 1)
             ON CONFLICT(uuid) DO UPDATE SET name=excluded.name, filesystem=excluded.filesystem,
               capacity=excluded.capacity, free=excluded.free, status='en cours',
               scan_seq=scan_seq+1
-            """, [volume.uuid, volume.name, volume.filesystem, volume.capacity, volume.free])
+            """, [volume.uuid, volume.name, volume.filesystem, volume.capacity, volume.free,
+                  LocalSource.path(of: volume.uuid) == nil ? nil : LocalSource.device])
         return try database.query(
             "SELECT id, scan_seq FROM disks WHERE uuid=?", [volume.uuid]
         ) { ($0.int(0), $0.int(1)) }[0]
@@ -85,7 +86,10 @@ public struct Scanner {
     ) async throws -> ScanReport {
         var state = ScanProgress()
         progress(state)
-        let (entries, unreadable) = try Walker.walk(volume.root)
+        // La bibliothèque du dossier personnel ne contient que des données d'applications.
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let (entries, unreadable) = try Walker.walk(
+            volume.root, skipping: volume.root.path == home ? ["Library"] : [])
         state.listing = false
         state.totalFiles = entries.count
         state.totalBytes = entries.reduce(0) { $0 + $1.size }

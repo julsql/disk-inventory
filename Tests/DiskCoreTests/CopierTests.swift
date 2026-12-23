@@ -127,6 +127,11 @@ final class CopierTests: XCTestCase {
         _ = try await Scanner(database: database).scan(volume("A"), currentUUID: { _ in "A" })
         let rows = try database.allFiles()
         let folder = try XCTUnwrap(Tree.build(rows)[0].children?.first { $0.name == "dir" })
+        let roots = Tree.build(rows)
+        let sub = try XCTUnwrap(folder.children?.first { $0.name == "sub" })
+        let visible = Tree.visible(roots, expanded: [roots[0].id, folder.id, sub.id])
+        XCTAssertEqual(visible.first { $0.node.name == "one.txt" }?.depth, 3)
+        XCTAssertEqual(Tree.visible(roots, expanded: []).count, 1)
         XCTAssertEqual(
             Tree.rows(under: [folder], in: rows).map(\.path).sorted(),
             ["dir/sub/one.txt", "dir/two.txt"])

@@ -119,7 +119,25 @@ public struct Node: Identifiable, Sendable {
     }
 }
 
+/// Ligne affichée de l'arborescence, avec sa profondeur.
+public struct VisibleNode: Identifiable, Sendable {
+    public let node: Node
+    public let depth: Int
+    public var id: Node.ID { node.id }
+}
+
 public enum Tree {
+    /// Lignes à afficher : les racines, puis le contenu des dossiers dépliés, à toute profondeur.
+    public static func visible(_ nodes: [Node], expanded: Set<Node.ID>, depth: Int = 0)
+        -> [VisibleNode]
+    {
+        nodes.flatMap { node in
+            [VisibleNode(node: node, depth: depth)]
+                + (expanded.contains(node.id)
+                    ? visible(node.children ?? [], expanded: expanded, depth: depth + 1) : [])
+        }
+    }
+
     private final class Builder {
         var folders: [String: Builder] = [:]
         var rows: [FileRow] = []
@@ -127,7 +145,8 @@ public enum Tree {
         func node(id: String, name: String, disk: (uuid: String, name: String), relative: String)
             -> Node
         {
-            let path = "/Volumes/\(disk.name)" + (relative.isEmpty ? "" : "/\(relative)")
+            let root = LocalSource.path(of: disk.uuid) ?? "/Volumes/\(disk.name)"
+            let path = root + (relative.isEmpty ? "" : "/\(relative)")
             var children = folders.map {
                 $1.node(
                     id: "\(id)/\($0)", name: $0, disk: disk,

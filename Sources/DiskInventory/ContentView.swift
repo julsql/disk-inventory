@@ -3,6 +3,7 @@ import SwiftUI
 
 enum Section: String, CaseIterable, Identifiable {
     case disks = "Disques"
+    case stats = "Statistiques"
     case files = "Tous les fichiers"
     case compare = "Comparer"
     case unprotected = "Non copiés"
@@ -15,6 +16,7 @@ enum Section: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .disks: "externaldrive"
+        case .stats: "chart.bar"
         case .files: "list.bullet.indent"
         case .compare: "arrow.left.arrow.right"
         case .unprotected: "exclamationmark.shield"
@@ -46,6 +48,7 @@ struct ContentView: View {
         } detail: {
             switch section ?? .disks {
             case .disks: DisksView()
+            case .stats: StatsView()
             case .files: AllFilesView()
             case .compare: CompareView()
             case .unprotected: UnprotectedView()

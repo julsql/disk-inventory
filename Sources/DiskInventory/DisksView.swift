@@ -7,7 +7,9 @@ struct DisksView: View {
     @State private var toForget: Disk?
 
     private var offline: [Disk] {
-        model.disks.filter { disk in !model.volumes.contains { $0.uuid == disk.uuid } }
+        model.disks.filter { disk in
+            !(model.volumes + model.folders).contains { $0.uuid == disk.uuid }
+        }
     }
 
     var body: some View {
@@ -33,6 +35,15 @@ struct DisksView: View {
                         }
                         .padding(6)
                     }
+                }
+                Text("Sur ce Mac").font(.title2.bold()).padding(.top)
+                ForEach(model.folders) { folder in
+                    card(
+                        name: folder.name, capacity: folder.capacity, free: folder.free,
+                        disk: model.disks.first { $0.uuid == folder.uuid }, volume: folder)
+                }
+                Button("Scanner un dossier de ce Mac…", systemImage: "folder.badge.plus") {
+                    model.chooseFolder()
                 }
                 if !offline.isEmpty {
                     Text("Non branchés (déjà inventoriés)").font(.title2.bold()).padding(.top)
@@ -92,18 +103,23 @@ struct DisksView: View {
                             Button("Scanner") { model.scan(volume, verify: verify) }
                                 .disabled(model.ejecting.contains(volume.uuid))
                         }
+                        if LocalSource.path(of: volume.uuid) == nil {
                         Button("Éjecter", systemImage: "eject.fill") { model.eject(volume) }
                             .labelStyle(.iconOnly)
                             .disabled(
                                 model.isInUse(volume.uuid) || model.ejecting.contains(volume.uuid))
                             .help(model.isInUse(volume.uuid)
                                 ? "Scan ou copie en cours : arrêtez-le avant d'éjecter" : "Éjecter (démonter)")
+                        }
                     }
                     if let disk, !model.isScanning(disk.uuid) {
                         Button("Retirer", systemImage: "trash") { toForget = disk }
                             .labelStyle(.iconOnly)
                             .help("Retirer de l'inventaire (les fichiers du disque restent)")
                     }
+                }
+                if let path = disk.flatMap({ LocalSource.path(of: $0.uuid) }) ?? volume.flatMap({ LocalSource.path(of: $0.uuid) }) {
+                    Text(path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 ProgressView(value: Double(max(capacity - free, 0)),
                              total: Double(max(capacity, 1)))

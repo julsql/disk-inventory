@@ -29,6 +29,9 @@ extension Database {
         defer { try? execute("DETACH DATABASE source") }
 
         var report = ImportReport()
+        // Un export d'une ancienne version n'a pas la colonne `device`.
+        let device = try query("PRAGMA source.table_info(disks)") { $0.string(1) ?? "" }
+            .contains("device") ? "device" : "NULL"
         try transaction {
             let disks = try query(
                 "SELECT id, uuid, name, last_scan_at, status FROM source.disks ORDER BY name"
@@ -55,8 +58,8 @@ extension Database {
                     unreadable_folders
                     """
                 try execute(
-                    "INSERT INTO main.disks(\(columns)) "
-                        + "SELECT \(columns) FROM source.disks WHERE id=?", [disk.id])
+                    "INSERT INTO main.disks(\(columns), device) "
+                        + "SELECT \(columns), \(device) FROM source.disks WHERE id=?", [disk.id])
                 let fileColumns = """
                     path, name, ext, size, mtime, ctime, hash, hashed_at, error, corrupted,
                     taken_at, camera, width, height, latitude, longitude, duration, codec,

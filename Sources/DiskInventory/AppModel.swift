@@ -8,6 +8,8 @@ import UniformTypeIdentifiers
 final class AppModel {
     private(set) var disks: [Disk] = []
     private(set) var volumes: [Volume] = []
+    /// Dossiers de ce Mac déjà inventoriés et toujours présents.
+    private(set) var folders: [Volume] = []
     private(set) var progress: [String: ScanProgress] = [:]
     private(set) var startedAt: [String: Date] = [:]
     private(set) var messages: [String: String] = [:]
@@ -112,6 +114,12 @@ final class AppModel {
             let database = try Database()
             disks = try database.disks()
             copies = try database.copyJobs()
+            folders = disks.compactMap { disk in
+                guard LocalSource.isOnThisMac(disk.uuid),
+                      let path = LocalSource.path(of: disk.uuid),
+                      FileManager.default.fileExists(atPath: path) else { return nil }
+                return LocalSource.volume(for: URL(fileURLWithPath: path), name: disk.name)
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -126,6 +134,30 @@ final class AppModel {
         } catch {
             errorMessage = error.localizedDescription
             return nil
+        }
+    }
+
+    func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.prompt = "Scanner"
+        panel.message = "Dossier de ce Mac à inventorier"
+        panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try LocalSource.validate(url, existing: disks.map(\.uuid))
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        let machine = Host.current().localizedName ?? "Mac"
+        let name = "\(machine) · \(url.lastPathComponent)"
+        scan(LocalSource.volume(for: url, name: name), verify: false)
+        // Le scan enregistre l'entrée dès son démarrage.
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            refresh()
         }
     }
 
@@ -148,7 +180,10 @@ final class AppModel {
             let message: String
             do {
                 let report = try await DiskCore.Scanner(database: Database())
-                    .scan(volume, verify: verify, progress: update)
+                    .scan(
+                        volume, verify: verify,
+                        currentUUID: { LocalSource.currentUUID(at: $0, expecting: volume.uuid) },
+                        progress: update)
                 message = "Terminé : \(report.files) fichiers, \(report.hashed) lus, "
                     + "\(report.errors) erreurs, \(report.corrupted) corrompus, "
                     + "\(report.removed) disparus"
@@ -213,7 +248,7 @@ final class AppModel {
     /// Une seule copie à la fois ; reprend seule quand les disques sont rebranchés.
     private func startNextCopy() {
         guard copyTask == nil else { return }
-        func volume(_ uuid: String) -> Volume? { volumes.first { $0.uuid == uuid } }
+        func volume(_ uuid: String) -> Volume? { (volumes + folders).first { $0.uuid == uuid } }
         let ready = copies.reversed().compactMap { job -> (CopyJob, Volume, Volume)? in
             guard job.status == .waiting || job.status == .disconnected,
                   let source = volume(job.sourceUUID),
@@ -236,7 +271,14 @@ final class AppModel {
             var message: String?
             do {
                 try await Copier(database: Database())
-                    .run(job, source: source, destination: destination, progress: update)
+                    .run(
+                        job, source: source, destination: destination,
+                        currentUUID: { root in
+                            LocalSource.currentUUID(
+                                at: root,
+                                expecting: root == source.root ? source.uuid : destination.uuid)
+                        },
+                        progress: update)
             } catch is CancellationError {
             } catch let error as CopyDisconnected {
                 status = .disconnected
@@ -267,7 +309,7 @@ final class AppModel {
 
     /// nil si le disque n'est pas branché.
     func url(disk uuid: String, path: String) -> URL? {
-        guard let root = volumes.first(where: { $0.uuid == uuid })?.root else { return nil }
+        guard let root = (volumes + folders).first(where: { $0.uuid == uuid })?.root else { return nil }
         return path.isEmpty ? root : root.appendingPathComponent(path)
     }
 

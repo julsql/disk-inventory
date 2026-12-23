@@ -73,6 +73,9 @@ public final class Database {
               UNIQUE(disk_id, path))
             """)
         try execute("CREATE INDEX IF NOT EXISTS files_hash ON files(hash, disk_id)")
+        // Support physique, quand plusieurs entrées le partagent (dossiers d'un même Mac).
+        let columns = try query("PRAGMA table_info(disks)") { $0.string(1) ?? "" }
+        if !columns.contains("device") { try execute("ALTER TABLE disks ADD COLUMN device TEXT") }
         try execute("""
             CREATE TABLE IF NOT EXISTS copy_jobs(
               id INTEGER PRIMARY KEY,
