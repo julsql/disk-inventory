@@ -97,19 +97,37 @@ final class DiskCoreTests: XCTestCase {
 
         var filter = FileFilter()
         filter.copies = .none
-        XCTAssertEqual(filter.apply(rows).map(\.name), ["one.jpg"])
-        filter.copies = .singleDisk
-        XCTAssertEqual(filter.apply(rows).count, 3)
+        // Un doublon sur le même disque reste « sans copie ».
+        let unsaved = ["local bis.txt", "local.txt", "one.jpg"]
+        XCTAssertEqual(filter.apply(rows).map(\.name).sorted(), unsaved)
+        XCTAssertEqual(
+            try database.underReplicated(disk: nil, minimumDisks: 2).map(\.name).sorted(), unsaved)
         filter.copies = .all
-        filter.category = .photos
-        XCTAssertEqual(filter.apply(rows).map(\.name), ["one.jpg"])
+
+        var type = TypeFilter()
+        XCTAssertEqual(type.formats(in: rows).map(\.name), ["txt", "jpg"])
+        type.category = .photos
+        XCTAssertEqual(type.apply(rows).map(\.name), ["one.jpg"])
+        type.category = .all
+        type.format = "txt"
+        XCTAssertEqual(type.apply(rows).count, 4)
 
         let diskA = try XCTUnwrap(Tree.build(rows).first { $0.name == "A" })
         let folders = try XCTUnwrap(diskA.children)
         XCTAssertEqual(folders.first { $0.name == "solo" }?.status, "Aucune copie")
         XCTAssertEqual(
-            folders.first { $0.name == "mix" }?.status, "Tout est copié (×2 à ×2)")
-        XCTAssertEqual(diskA.alone, 1)
+            folders.first { $0.name == "mix" }?.status, "2 sur 3 sans copie")
+        XCTAssertEqual(diskA.alone, 3)
+        XCTAssertEqual(
+            Tree.build(rows).first { $0.name == "B" }?.status, "Tout est copié (2 disques)")
+
+        let solo = try XCTUnwrap(folders.first { $0.name == "solo" })
+        let file = try XCTUnwrap(solo.children?.first)
+        XCTAssertEqual(file.path, "/Volumes/A/solo/one.jpg")
+        XCTAssertEqual(file.relativePath, "solo/one.jpg")
+        XCTAssertEqual(
+            Tree.selected([solo.id, file.id], in: [diskA]).map(\.path),
+            ["/Volumes/A/solo", "/Volumes/A/solo/one.jpg"])
     }
 
     func testExportImportKeepsMostRecentScan() async throws {

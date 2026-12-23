@@ -20,6 +20,20 @@ struct DisksView: View {
                         name: volume.name, capacity: volume.capacity, free: volume.free,
                         disk: model.disks.first { $0.uuid == volume.uuid }, volume: volume)
                 }
+                ForEach(model.unmounted) { volume in
+                    GroupBox {
+                        HStack {
+                            Label(volume.name, systemImage: "externaldrive.badge.xmark")
+                                .font(.headline)
+                            Text("Non monté · \(formatSize(volume.size))")
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Monter") { model.mount(volume) }
+                                .disabled(model.mounting.contains(volume.id))
+                        }
+                        .padding(6)
+                    }
+                }
                 if !offline.isEmpty {
                     Text("Non branchés (déjà inventoriés)").font(.title2.bold()).padding(.top)
                     ForEach(offline) { disk in
@@ -49,13 +63,16 @@ struct DisksView: View {
             }
             .disabled(model.volumes.isEmpty)
             Button("Actualiser", systemImage: "arrow.clockwise") { model.refresh() }
+                .help("Actualiser la liste des disques")
         }
         .confirmationDialog(
             "Retirer « \(toForget?.name ?? "") » de l'inventaire ?",
-            isPresented: Binding(get: { toForget != nil }, set: { if !$0 { toForget = nil } })
-        ) {
-            Button("Retirer", role: .destructive) { toForget.map(model.forget) }
-        } message: {
+            isPresented: Binding(get: { toForget != nil }, set: { if !$0 { toForget = nil } }),
+            presenting: toForget
+        ) { disk in
+            Button("Retirer", role: .destructive) { model.forget(disk) }
+            Button("Annuler", role: .cancel) {}
+        } message: { _ in
             Text("Les fichiers du disque ne sont pas touchés. Il faudra le rescanner.")
         }
     }
@@ -73,11 +90,19 @@ struct DisksView: View {
                             Button("Arrêter") { model.cancel(volume.uuid) }
                         } else {
                             Button("Scanner") { model.scan(volume, verify: verify) }
+                                .disabled(model.ejecting.contains(volume.uuid))
                         }
+                        Button("Éjecter", systemImage: "eject.fill") { model.eject(volume) }
+                            .labelStyle(.iconOnly)
+                            .disabled(
+                                model.isInUse(volume.uuid) || model.ejecting.contains(volume.uuid))
+                            .help(model.isInUse(volume.uuid)
+                                ? "Scan ou copie en cours : arrêtez-le avant d'éjecter" : "Éjecter (démonter)")
                     }
                     if let disk, !model.isScanning(disk.uuid) {
                         Button("Retirer", systemImage: "trash") { toForget = disk }
                             .labelStyle(.iconOnly)
+                            .help("Retirer de l'inventaire (les fichiers du disque restent)")
                     }
                 }
                 ProgressView(value: Double(max(capacity - free, 0)),

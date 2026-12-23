@@ -16,8 +16,13 @@ public enum Exclusions {
         ".HFS+ Private Directory Data\r", ".journal", ".journal_info_block",
     ]
 
+    /// Fichiers temporaires d'une copie en cours.
+    static let partialPrefix = ".inventaire-partiel-"
+
     public static func isExcluded(name: String, path: String) -> Bool {
-        if names.contains(name) || name.hasPrefix("._") { return true }
+        if names.contains(name) || name.hasPrefix("._") || name.hasPrefix(partialPrefix) {
+            return true
+        }
         if name.hasSuffix(".backupbundle") { return true }
         // Vignettes générées par Photos.
         return path.contains(".photoslibrary/resources/derivatives")

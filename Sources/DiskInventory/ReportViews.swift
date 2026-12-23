@@ -53,6 +53,13 @@ struct CompareView: View {
         model.disks.first { $0.id == id }?.name ?? fallback
     }
 
+    private var kindPicker: some View {
+        Picker("", selection: $kind) {
+            ForEach(Comparison.allCases, id: \.self) { Text(label($0)).tag($0) }
+        }
+        .labelsHidden()
+    }
+
     private func label(_ kind: Comparison) -> String {
         switch kind {
         case .onlyFirst: "Seulement sur \(name(first, "A"))"
@@ -70,10 +77,10 @@ struct CompareView: View {
             }
             .padding(8)
             if let first, let second, first != second {
-                Picker("", selection: $kind) {
-                    ForEach(Comparison.allCases, id: \.self) { Text(label($0)).tag($0) }
+                ViewThatFits(in: .horizontal) {
+                    kindPicker.pickerStyle(.segmented).fixedSize()
+                    kindPicker.pickerStyle(.menu)
                 }
-                .pickerStyle(.segmented)
                 .padding(.horizontal, 8)
                 Report(key: [String(first), String(second), kind.rawValue],
                        noteTitle: kind == .common ? "Chemin sur l'autre disque" : "Info") {
@@ -98,11 +105,21 @@ struct UnprotectedView: View {
     @State private var disk: Int64?
     @State private var minimum = 2
 
+    private var stepper: some View {
+        Stepper("Sur moins de \(minimum) disques", value: $minimum, in: 2...6)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                DiskPicker(title: "Disque", selection: $disk)
-                Stepper("Présents sur moins de \(minimum) disques", value: $minimum, in: 2...6)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    DiskPicker(title: "Disque", selection: $disk)
+                    stepper.fixedSize()
+                }
+                VStack(alignment: .leading) {
+                    DiskPicker(title: "Disque", selection: $disk)
+                    stepper
+                }
             }
             .padding(8)
             Report(key: [disk ?? -1, Int64(minimum)], noteTitle: "Présent sur") {
@@ -146,8 +163,24 @@ struct SearchView: View {
 }
 
 struct ProblemsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var failures: [CopyFailure] = []
+
     var body: some View {
-        Report(key: 0, noteTitle: "Problème") { try $0.problems() }
-            .navigationTitle("Fichiers illisibles ou corrompus")
+        VSplitView {
+            Report(key: 0, noteTitle: "Problème") { try $0.problems() }
+                .frame(minHeight: 150)
+            if !failures.isEmpty {
+                VStack(alignment: .leading) {
+                    Text("\(failures.count) fichiers non copiés").font(.headline).padding(.horizontal, 8)
+                    FailureList(failures: failures)
+                }
+                .frame(minHeight: 100)
+            }
+        }
+        .task(id: model.revision) {
+            failures = await model.load { try $0.copyFailures() } ?? []
+        }
+        .navigationTitle("Problèmes")
     }
 }

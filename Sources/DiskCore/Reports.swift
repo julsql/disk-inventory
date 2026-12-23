@@ -21,6 +21,8 @@ public struct FileRow: Identifiable, Hashable, Sendable {
     public let diskUUID: String
     public let diskName: String
     public let path: String
+    /// Chemin absolu quand le disque est monté sous son nom.
+    public var fullPath: String { "/Volumes/\(diskName)/\(path)" }
     public let name: String
     public let size: Int64
     public let hash: String

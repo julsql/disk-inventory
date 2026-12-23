@@ -10,99 +10,322 @@ struct FileList: View {
     var noteTitle = "Info"
 
     @State private var asTree = false
+    @State private var type = TypeFilter()
+    @State private var filtered: [FileRow] = []
+    @State private var formats: [(name: String, count: Int)] = []
     @State private var selection = Set<FileRow.ID>()
     @State private var treeSelection = Set<Node.ID>()
     @State private var sortOrder: [KeyPathComparator<FileRow>] = []
     @State private var shown: [FileRow] = []
     @State private var tree: [Node] = []
+    @State private var width: CGFloat = 1200
+    @State private var columns = TableColumnCustomization<FileRow>()
+    @State private var treeColumns = TableColumnCustomization<Node>()
     private static let limit = 5000
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                if loading { ProgressView().controlSize(.small) }
-                Text("\(rows.count) fichiers · \(formatSize(rows.reduce(0) { $0 + $1.size }))")
-                if !asTree, rows.count > Self.limit {
-                    Text("(\(Self.limit) affichés, tout est dans le CSV)")
-                        .foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    summary.fixedSize()
+                    Spacer(minLength: 8)
+                    actions
                 }
-                Spacer(minLength: 0)
-                Picker("", selection: $asTree) {
-                    Text("Liste").tag(false)
-                    Text("Dossiers").tag(true)
+                VStack(alignment: .leading) {
+                    summary
+                    actions
                 }
-                .pickerStyle(.segmented)
-                .fixedSize()
-                Button("Exporter en CSV") { model.export(rows) }.disabled(rows.isEmpty)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .lineLimit(1)
             .padding(8)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    categoryPicker.fixedSize()
+                    formatPicker.fixedSize()
+                    Spacer(minLength: 0)
+                }
+                HStack {
+                    categoryPicker.labelsHidden()
+                    formatPicker.labelsHidden()
+                }
+            }
+            .padding([.horizontal, .bottom], 8)
             if asTree { folders } else { files }
+            PathBar(targets: selectedTargets) {
+                request(
+                    asTree
+                        ? Tree.rows(under: Tree.selected(treeSelection, in: tree), in: filtered)
+                        : shown.filter { selection.contains($0.id) })
+            }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: width, initial: true) { adapt() }
         .onChange(of: rows, initial: true) { update() }
+        .onChange(of: type.category) { type.format = nil }
+        .onChange(of: type) { update() }
         .onChange(of: sortOrder) { update() }
         .onChange(of: asTree) { update() }
     }
 
+    private func request(_ rows: [FileRow]) {
+        if !rows.isEmpty { model.copyRequest = CopyRequest(rows: rows) }
+    }
+
+    private var summary: some View {
+        HStack {
+            if loading { ProgressView().controlSize(.small) }
+            Text("\(filtered.count) fichiers · \(formatSize(filtered.reduce(0) { $0 + $1.size }))")
+            if !asTree, filtered.count > Self.limit {
+                Text("(\(Self.limit) affichés)")
+                    .foregroundStyle(.secondary)
+                    .help("Tout est dans le CSV")
+            }
+        }
+    }
+
+    private var actions: some View {
+        HStack {
+            Picker("", selection: $asTree) {
+                Text("Liste").tag(false)
+                Text("Dossiers").tag(true)
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .fixedSize()
+            Button("Exporter en CSV", systemImage: "tablecells") { model.export(filtered) }
+                .labelStyle(.iconOnly)
+                .help("Exporter en CSV")
+                .disabled(filtered.isEmpty)
+        }
+    }
+
+    private var categoryPicker: some View {
+        Picker("Type", selection: $type.category) {
+            ForEach(Category.allCases, id: \.self) {
+                Label($0.rawValue, systemImage: $0.icon).tag($0)
+            }
+        }
+    }
+
+    private var formatPicker: some View {
+        Picker("Format", selection: $type.format) {
+            Text("Tous les formats").tag(String?.none)
+            ForEach(formats, id: \.name) {
+                Text("\($0.name.isEmpty ? "sans extension" : $0.name) (\($0.count))")
+                    .tag(String?.some($0.name))
+            }
+        }
+    }
+
+    /// Masque les colonnes secondaires quand la fenêtre est étroite. Le chemin reste
+    /// accessible par l'infobulle et la barre du bas.
+    private func adapt() {
+        for (id, minimum) in [
+            ("disk", 500), ("path", 620), ("copies", 760), ("note", 900), ("media", 1100),
+        ] as [(String, CGFloat)] {
+            columns[visibility: id] = width < minimum ? .hidden : .visible
+        }
+        treeColumns[visibility: "size"] = width < 480 ? .hidden : .visible
+        treeColumns[visibility: "files"] = width < 600 ? .hidden : .visible
+    }
+
     private func update() {
+        filtered = type.apply(rows)
+        formats = type.formats(in: rows)
+        // Garde le format choisi dans le menu même s'il n'a plus de fichier.
+        if let format = type.format, !formats.contains(where: { $0.name == format }) {
+            formats.append((name: format, count: 0))
+        }
         if asTree {
-            tree = Tree.build(rows)
+            tree = Tree.build(filtered)
         } else {
-            let sorted = sortOrder.isEmpty ? rows : rows.sorted(using: sortOrder)
+            let sorted = sortOrder.isEmpty ? filtered : filtered.sorted(using: sortOrder)
             shown = Array(sorted.prefix(Self.limit))
         }
     }
 
     private var folders: some View {
-        Table(tree, children: \.children, selection: $treeSelection) {
-            TableColumn("Nom") { node in
-                Label(node.name, systemImage: node.fileID == nil ? "folder" : "doc")
+        Table(
+            tree, children: \.children, selection: $treeSelection,
+            columnCustomization: $treeColumns
+        ) {
+            TableColumn("") { node in
+                OpenButton(url: model.url(disk: node.diskUUID, path: node.relativePath))
             }
-            .width(min: 200, ideal: 350)
+            .width(24)
+            TableColumn("Nom") { node in
+                Label(
+                    node.name,
+                    systemImage: node.fileID == nil ? "folder" : Category.of(node.name).icon)
+                    .fullPathHelp(node.path)
+            }
+            .width(min: 130, ideal: 350)
             TableColumn("Copies") { node in
                 Text(node.status).foregroundStyle(node.alone > 0 ? Color.orange : Color.primary)
             }
-            .width(min: 150, ideal: 220)
-            TableColumn("Fichiers") { Text("\($0.files)") }.width(70)
-            TableColumn("Taille") { Text(formatSize($0.size)) }.width(90)
+            .width(min: 100, ideal: 220)
+            TableColumn("Fichiers") { Text("\($0.files)") }.width(60).customizationID("files")
+            TableColumn("Taille") { Text(formatSize($0.size)) }.width(80).customizationID("size")
+        }
+        .contextMenu(forSelectionType: Node.ID.self) { ids in
+            Button("Afficher dans le Finder") { model.reveal(urls(Tree.selected(ids, in: tree))) }
+                .disabled(urls(Tree.selected(ids, in: tree)).isEmpty)
+            Button("Copier le chemin complet") {
+                copy(Tree.selected(ids, in: tree).map(\.path))
+            }
+            Button("Copier vers un autre disque…") {
+                request(Tree.rows(under: Tree.selected(ids, in: tree), in: filtered))
+            }
         }
     }
 
     private var files: some View {
-        Table(shown, selection: $selection, sortOrder: $sortOrder) {
-            TableColumn("Nom", value: \.name).width(min: 120, ideal: 180)
-            TableColumn("Disque", value: \.diskName).width(min: 80, ideal: 110)
-            TableColumn("Chemin", value: \.path) {
-                Text($0.path).help($0.path).truncationMode(.middle)
+        Table(
+            shown, selection: $selection, sortOrder: $sortOrder, columnCustomization: $columns
+        ) {
+            TableColumn("") { OpenButton(url: model.url(for: $0)) }.width(24)
+            TableColumn("Nom", value: \.name) {
+                Label($0.name, systemImage: Category.of($0.name).icon).fullPathHelp($0.fullPath)
             }
-            .width(min: 150, ideal: 260)
+            .width(min: 100, ideal: 180)
+            TableColumn("Disque", value: \.diskName)
+                .width(min: 60, ideal: 110)
+                .customizationID("disk")
+            TableColumn("Chemin", value: \.path) {
+                Text($0.path).truncationMode(.middle).fullPathHelp($0.fullPath)
+            }
+            .width(min: 100, ideal: 400, max: 3000)
+            .customizationID("path")
             TableColumn("Taille", value: \.size) { Text(formatSize($0.size)) }.width(80)
             TableColumn("Copies", value: \.copies) { row in
                 Text(row.copies == 0 ? "—" : "\(row.copies)")
-                    .foregroundStyle(row.copies == 1 ? Color.orange : Color.primary)
             }
             .width(55)
-            TableColumn("Disques", value: \.diskCount) { Text("\($0.diskCount)") }.width(55)
+            .customizationID("copies")
+            TableColumn("Disques", value: \.diskCount) { row in
+                Text("\(row.diskCount)")
+                    .foregroundStyle(row.diskCount == 1 ? Color.orange : Color.primary)
+            }
+            .width(55)
             TableColumn(noteTitle, value: \.note) { Text($0.note).help($0.note) }
+                .customizationID("note")
             TableColumn("Média", value: \.media) { Text($0.media).help($0.media) }
+                .customizationID("media")
         }
         .contextMenu(forSelectionType: FileRow.ID.self) { ids in
-            Button("Afficher dans le Finder") { reveal(ids) }
+            Button("Afficher dans le Finder") { model.reveal(urls(ids)) }
                 .disabled(urls(ids).isEmpty)
-            Button("Copier le hash") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(
-                    rows.filter { ids.contains($0.id) }.map(\.hash).joined(separator: "\n"),
-                    forType: .string)
+            Button("Copier vers un autre disque…") {
+                request(filtered.filter { ids.contains($0.id) })
             }
-        } primaryAction: { reveal($0) }
+            Button("Copier le chemin complet") {
+                copy(rows.filter { ids.contains($0.id) }.map(\.fullPath))
+            }
+            Button("Copier le hash") {
+                copy(rows.filter { ids.contains($0.id) }.map(\.hash))
+            }
+        } primaryAction: { model.reveal(urls($0)) }
+    }
+
+    private var selectedTargets: [Target] {
+        asTree
+            ? Tree.selected(treeSelection, in: tree).map {
+                Target(path: $0.path, url: model.url(disk: $0.diskUUID, path: $0.relativePath))
+            }
+            : shown.filter { selection.contains($0.id) }.map {
+                Target(path: $0.fullPath, url: model.url(for: $0))
+            }
     }
 
     private func urls(_ ids: Set<FileRow.ID>) -> [URL] {
         rows.filter { ids.contains($0.id) }.compactMap(model.url(for:))
     }
 
-    private func reveal(_ ids: Set<FileRow.ID>) {
-        NSWorkspace.shared.activateFileViewerSelecting(urls(ids))
+    private func urls(_ nodes: [Node]) -> [URL] {
+        nodes.compactMap { model.url(disk: $0.diskUUID, path: $0.relativePath) }
+    }
+
+}
+
+private struct Target {
+    let path: String
+    let url: URL?
+}
+
+private struct OpenButton: View {
+    @Environment(AppModel.self) private var model
+    let url: URL?
+
+    var body: some View {
+        Button {
+            if let url { model.reveal([url]) }
+        } label: {
+            Image(systemName: "folder")
+        }
+        .buttonStyle(.borderless)
+        .disabled(url == nil)
+        .help(url == nil ? "Disque non branché" : "Afficher dans le Finder")
+    }
+}
+
+/// Chemin complet de la sélection, sur autant de lignes que nécessaire.
+private struct PathBar: View {
+    @Environment(AppModel.self) private var model
+    let targets: [Target]
+    let onCopy: () -> Void
+
+    var body: some View {
+        if !targets.isEmpty {
+            let paths = targets.map(\.path)
+            let urls = targets.compactMap(\.url)
+            Divider()
+            HStack(alignment: .top) {
+                ScrollView {
+                    Text(paths.joined(separator: "\n"))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 90)
+                .fixedSize(horizontal: false, vertical: true)
+                Button("Copier vers…", action: onCopy).fixedSize()
+                Group {
+                    Button("Afficher dans le Finder", systemImage: "folder") { model.reveal(urls) }
+                        .help("Afficher dans le Finder")
+                        .disabled(urls.isEmpty)
+                    Button("Copier le chemin", systemImage: "doc.on.clipboard") { copy(paths) }
+                        .help("Copier le chemin")
+                }
+                .labelStyle(.iconOnly)
+            }
+            .padding(8)
+        }
+    }
+}
+
+private func copy(_ lines: [String]) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
+}
+
+extension View {
+    /// Infobulle active sur toute la largeur de la cellule.
+    fileprivate func fullPathHelp(_ path: String) -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .help(path)
+    }
+}
+
+extension DiskCore.Category {
+    var icon: String {
+        switch self {
+        case .all: "square.grid.2x2"
+        case .photos: "photo"
+        case .videos: "film"
+        case .audio: "music.note"
+        case .documents: "doc.text"
+        case .other: "doc"
+        }
     }
 }

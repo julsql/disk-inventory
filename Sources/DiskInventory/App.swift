@@ -19,13 +19,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard model.isScanning else { return .terminateNow }
-        let alert = NSAlert()
-        alert.messageText = "Un scan est en cours. Quitter ?"
-        alert.informativeText = "Le scan reprendra là où il s'est arrêté au prochain lancement."
-        alert.addButton(withTitle: "Continuer le scan")
-        alert.addButton(withTitle: "Quitter")
-        return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+        guard model.isBusy else { return .terminateNow }
+        showBusyAlert()
+        return .terminateCancel
     }
 }
 
@@ -37,7 +33,8 @@ struct DiskInventoryApp: App {
         Window("Inventaire des disques", id: "main") {
             ContentView()
                 .environment(delegate.model)
-                .frame(minWidth: 520, minHeight: 320)
+                .frame(minWidth: 440, minHeight: 320)
+                .background(CloseGuard { delegate.model.isBusy })
                 .task {
                     delegate.model.crash = CrashReport.sinceLastLaunch()
                     await delegate.model.checkForUpdate(silent: true)

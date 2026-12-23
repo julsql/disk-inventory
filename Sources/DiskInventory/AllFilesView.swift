@@ -24,9 +24,6 @@ struct AllFilesView: View {
                     Text("Tous les disques").tag(String?.none)
                     ForEach(model.disks) { Text($0.name).tag(String?.some($0.uuid)) }
                 }
-                Picker("", selection: $filter.category) {
-                    ForEach(Category.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
                 Picker("", selection: $filter.copies) {
                     ForEach(CopyFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }

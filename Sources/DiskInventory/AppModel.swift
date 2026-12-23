@@ -20,12 +20,84 @@ final class AppModel {
     var showUpdate = false
     var crash: CrashReport?
     private var tasks: [String: Task<Void, Never>] = [:]
+    private(set) var copies: [CopyJob] = []
+    private(set) var runningCopy: Int64?
+    private(set) var copyProgress: CopyProgress?
+    private(set) var copyStarted = Date()
+    private var copyTask: Task<Void, Never>?
+    var copyRequest: CopyRequest?
+    /// Copie dont on affiche les fichiers non copiés.
+    var failureReport: Int64?
+
+    private(set) var ejecting: Set<String> = []
+    private(set) var unmounted: [UnmountedVolume] = []
+    private(set) var mounting: Set<String> = []
+
+    private var watcher: DiskWatcher?
+    private var unmountedTask: Task<Void, Never>?
+
+    /// Regroupe les rafales d'événements : seule la dernière demande interroge `diskutil`.
+    private func refreshUnmounted() {
+        unmountedTask?.cancel()
+        unmountedTask = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if Task.isCancelled { return }
+            let found = await Task.detached { UnmountedVolume.list() }.value
+            if !Task.isCancelled { unmounted = found }
+        }
+    }
+
+    func mount(_ volume: UnmountedVolume) {
+        guard mounting.insert(volume.id).inserted else { return }
+        Task {
+            do {
+                try await Task.detached { try volume.mount() }.value
+            } catch {
+                errorMessage = "Impossible de monter \(volume.name) : \(error.localizedDescription)"
+            }
+            mounting.remove(volume.id)
+            refresh()
+        }
+    }
+
+    /// Vrai si un scan ou une copie utilise ce disque.
+    func isInUse(_ uuid: String) -> Bool {
+        isScanning(uuid) || copies.contains {
+            $0.id == runningCopy && ($0.sourceUUID == uuid || $0.destinationUUID == uuid)
+        }
+    }
+
+    func eject(_ volume: Volume) {
+        guard !isInUse(volume.uuid), ejecting.insert(volume.uuid).inserted else { return }
+        Task {
+            do {
+                // Démonte sans éjecter le périphérique, pour pouvoir le remonter.
+                try await FileManager.default.unmountVolume(at: volume.root, options: [])
+                infoMessage = "\(volume.name) est démonté : vous pouvez le débrancher."
+            } catch {
+                errorMessage = "Impossible d'éjecter \(volume.name) : \(error.localizedDescription)"
+            }
+            ejecting.remove(volume.uuid)
+            refresh()
+        }
+    }
 
     var isScanning: Bool { !tasks.isEmpty }
+    var isBusy: Bool { isScanning || runningCopy != nil }
     func isScanning(_ uuid: String) -> Bool { tasks[uuid] != nil }
 
     init() {
+        // Une copie interrompue par la fermeture de l'app attend une reprise manuelle.
+        do {
+            let database = try Database()
+            for job in try database.copyJobs() where job.status == .waiting {
+                try database.setCopyStatus(job.id, .paused)
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
         refresh()
+        watcher = DiskWatcher { [weak self] in self?.refreshUnmounted() }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -37,11 +109,15 @@ final class AppModel {
     func refresh() {
         volumes = Volume.mounted()
         do {
-            disks = try Database().disks()
+            let database = try Database()
+            disks = try database.disks()
+            copies = try database.copyJobs()
         } catch {
             errorMessage = error.localizedDescription
         }
         revision += 1
+        startNextCopy()
+        refreshUnmounted()
     }
 
     func load<T: Sendable>(_ work: @escaping @Sendable (Database) throws -> T) async -> T? {
@@ -103,8 +179,107 @@ final class AppModel {
         refresh()
     }
 
-    func url(for row: FileRow) -> URL? {
-        volumes.first { $0.uuid == row.diskUUID }?.root.appendingPathComponent(row.path)
+    // MARK: - Copies
+
+    func copy(_ rows: [FileRow], to destination: Volume, folder: String, skipExisting: Bool) {
+        changeCopies { database in
+            for files in Dictionary(grouping: rows, by: \.diskUUID).values {
+                try database.createCopy(
+                    files, to: destination, folder: folder, skipExisting: skipExisting)
+            }
+        }
+    }
+
+    func pauseCopy(_ id: Int64) {
+        changeCopies { try $0.setCopyStatus(id, .paused) }
+        if runningCopy == id { copyTask?.cancel() }
+    }
+
+    func resumeCopy(_ id: Int64) { changeCopies { try $0.setCopyStatus(id, .waiting) } }
+
+    func retryCopy(_ id: Int64) { changeCopies { try $0.retryCopy(id) } }
+
+    func deleteCopy(_ job: CopyJob) { changeCopies { try $0.deleteCopy(job.id) } }
+
+    private func changeCopies(_ change: (Database) throws -> Void) {
+        do {
+            try change(Database())
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        refresh()
+    }
+
+    /// Une seule copie à la fois ; reprend seule quand les disques sont rebranchés.
+    private func startNextCopy() {
+        guard copyTask == nil else { return }
+        func volume(_ uuid: String) -> Volume? { volumes.first { $0.uuid == uuid } }
+        let ready = copies.reversed().compactMap { job -> (CopyJob, Volume, Volume)? in
+            guard job.status == .waiting || job.status == .disconnected,
+                  let source = volume(job.sourceUUID),
+                  let destination = volume(job.destinationUUID) else { return nil }
+            return (job, source, destination)
+        }.first
+        guard let (job, source, destination) = ready else { return }
+        runningCopy = job.id
+        copyStarted = Date()
+        let update: @Sendable (CopyProgress) -> Void = { [weak self] value in
+            Task { @MainActor in
+                if self?.runningCopy == job.id { self?.copyProgress = value }
+            }
+        }
+        copyTask = Task.detached { [weak self] in
+            let activity = ProcessInfo.processInfo.beginActivity(
+                options: [.userInitiated, .idleSystemSleepDisabled], reason: "Copie de fichiers")
+            defer { ProcessInfo.processInfo.endActivity(activity) }
+            var status: CopyJob.Status?
+            var message: String?
+            do {
+                try await Copier(database: Database())
+                    .run(job, source: source, destination: destination, progress: update)
+            } catch is CancellationError {
+            } catch let error as CopyDisconnected {
+                status = .disconnected
+                message = error.localizedDescription + " Elle reprendra au rebranchement."
+            } catch {
+                status = .paused
+                message = error.localizedDescription
+            }
+            await self?.finishCopy(job.id, status, message)
+        }
+    }
+
+    private func finishCopy(_ id: Int64, _ status: CopyJob.Status?, _ message: String?) {
+        copyTask = nil
+        runningCopy = nil
+        copyProgress = nil
+        do {
+            let database = try Database()
+            if let status { try database.setCopyStatus(id, status) }
+            let finished = try database.copyJobs().contains { $0.id == id && $0.status == .done }
+            if finished, try !database.copyFailures(job: id).isEmpty { failureReport = id }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        if let message { infoMessage = message }
+        refresh()
+    }
+
+    /// nil si le disque n'est pas branché.
+    func url(disk uuid: String, path: String) -> URL? {
+        guard let root = volumes.first(where: { $0.uuid == uuid })?.root else { return nil }
+        return path.isEmpty ? root : root.appendingPathComponent(path)
+    }
+
+    func url(for row: FileRow) -> URL? { url(disk: row.diskUUID, path: row.path) }
+
+    /// Montre les fichiers dans le Finder, sélectionnés, sans les ouvrir.
+    func reveal(_ urls: [URL]) {
+        let found = urls.filter { FileManager.default.fileExists(atPath: $0.path) }
+        if let missing = urls.first(where: { !found.contains($0) }) {
+            errorMessage = "Introuvable : \(missing.path). Le fichier a peut-être été déplacé."
+        }
+        if !found.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(found) }
     }
 
     private var inventoryType: UTType {
@@ -178,7 +353,7 @@ final class AppModel {
 
     func installUpdate() {
         guard let update, !isUpdating else { return }
-        guard !isScanning else { return }
+        guard !isBusy else { return }
         // Un build local ne peut pas vérifier la signature : téléchargement manuel.
         guard let team = Updater.teamIdentifier else {
             NSWorkspace.shared.open(update.page)

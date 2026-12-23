@@ -32,17 +32,15 @@ public enum Category: String, CaseIterable, Sendable {
 public enum CopyFilter: String, CaseIterable, Sendable {
     case all = "Toutes les copies"
     case none = "Aucune copie"
-    case singleDisk = "Sur un seul disque"
-    case two = "2 exemplaires"
-    case many = "3 exemplaires ou plus"
+    case two = "Sur 2 disques"
+    case many = "Sur 3 disques ou plus"
 
     func matches(_ row: FileRow) -> Bool {
         switch self {
         case .all: true
-        case .none: row.copies == 1
-        case .singleDisk: row.diskCount == 1
-        case .two: row.copies == 2
-        case .many: row.copies >= 3
+        case .none: row.diskCount == 1
+        case .two: row.diskCount == 2
+        case .many: row.diskCount >= 3
         }
     }
 }
@@ -50,7 +48,6 @@ public enum CopyFilter: String, CaseIterable, Sendable {
 public struct FileFilter: Hashable, Sendable {
     public var text = ""
     public var diskUUID: String?
-    public var category = Category.all
     public var copies = CopyFilter.all
 
     public init() {}
@@ -60,9 +57,38 @@ public struct FileFilter: Hashable, Sendable {
         return rows.filter { row in
             (diskUUID == nil || row.diskUUID == diskUUID)
                 && copies.matches(row)
-                && (category == .all || Category.of(row.name) == category)
                 && (needle.isEmpty || row.path.localizedStandardContains(needle))
         }
+    }
+}
+
+public struct TypeFilter: Hashable, Sendable {
+    public var category = Category.all
+    /// Extension en minuscules (`""` : sans extension), nil pour toutes.
+    public var format: String?
+
+    public init() {}
+
+    public static func format(of name: String) -> String {
+        (name as NSString).pathExtension.lowercased()
+    }
+
+    public func apply(_ rows: [FileRow]) -> [FileRow] {
+        if category == .all, format == nil { return rows }
+        return rows.filter { row in
+            (category == .all || Category.of(row.name) == category)
+                && (format == nil || Self.format(of: row.name) == format)
+        }
+    }
+
+    /// Formats présents dans la catégorie choisie, les plus fréquents d'abord.
+    public func formats(in rows: [FileRow]) -> [(name: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for row in rows where category == .all || Category.of(row.name) == category {
+            counts[Self.format(of: row.name), default: 0] += 1
+        }
+        return counts.map { (name: $0.key, count: $0.value) }
+            .sorted { ($1.count, $0.name) < ($0.count, $1.name) }
     }
 }
 
@@ -70,23 +96,26 @@ public struct FileFilter: Hashable, Sendable {
 public struct Node: Identifiable, Sendable {
     public let id: String
     public let name: String
+    public var path = ""
+    public var diskUUID = ""
+    /// Chemin depuis la racine du disque (vide pour la racine).
+    public var relativePath = ""
     public var files = 0
     public var size: Int64 = 0
-    /// Fichiers sans aucune copie.
+    /// Fichiers présents sur un seul disque : un doublon sur le même disque ne protège pas.
     public var alone = 0
-    public var minCopies = Int.max
-    public var maxCopies = 0
+    public var minDisks = Int.max
+    public var maxDisks = 0
     public var fileID: FileRow.ID?
     public var children: [Node]?
 
     public var status: String {
-        if fileID != nil {
-            return maxCopies == 0 ? "—" : maxCopies == 1 ? "Aucune copie" : "×\(maxCopies)"
-        }
-        if maxCopies == 0 { return "—" }
-        if alone == 0 { return "Tout est copié (×\(minCopies) à ×\(maxCopies))" }
+        if maxDisks == 0 { return "—" }
         if alone == files { return "Aucune copie" }
-        return "\(alone) sur \(files) sans copie"
+        if alone > 0 { return "\(alone) sur \(files) sans copie" }
+        if fileID != nil { return "Sur \(maxDisks) disques" }
+        let range = minDisks == maxDisks ? "\(maxDisks)" : "\(minDisks) à \(maxDisks)"
+        return "Tout est copié (\(range) disques)"
     }
 }
 
@@ -95,25 +124,53 @@ public enum Tree {
         var folders: [String: Builder] = [:]
         var rows: [FileRow] = []
 
-        func node(id: String, name: String) -> Node {
-            var children = folders.map { $1.node(id: "\(id)/\($0)", name: $0) }
+        func node(id: String, name: String, disk: (uuid: String, name: String), relative: String)
+            -> Node
+        {
+            let path = "/Volumes/\(disk.name)" + (relative.isEmpty ? "" : "/\(relative)")
+            var children = folders.map {
+                $1.node(
+                    id: "\(id)/\($0)", name: $0, disk: disk,
+                    relative: relative.isEmpty ? $0 : "\(relative)/\($0)")
+            }
             children += rows.map { row in
                 Node(
-                    id: "\(id)#\(row.id)", name: row.name, files: 1, size: row.size,
-                    alone: row.copies == 1 ? 1 : 0,
-                    minCopies: row.copies == 0 ? .max : row.copies, maxCopies: row.copies,
+                    id: "\(id)#\(row.id)", name: row.name, path: row.fullPath, diskUUID: disk.uuid,
+                    relativePath: row.path, files: 1, size: row.size,
+                    alone: row.diskCount == 1 ? 1 : 0,
+                    minDisks: row.diskCount == 0 ? .max : row.diskCount, maxDisks: row.diskCount,
                     fileID: row.id)
             }
-            var node = Node(id: id, name: name)
+            var node = Node(
+                id: id, name: name, path: path, diskUUID: disk.uuid, relativePath: relative)
             for child in children {
                 node.files += child.files
                 node.size += child.size
                 node.alone += child.alone
-                node.minCopies = min(node.minCopies, child.minCopies)
-                node.maxCopies = max(node.maxCopies, child.maxCopies)
+                node.minDisks = min(node.minDisks, child.minDisks)
+                node.maxDisks = max(node.maxDisks, child.maxDisks)
             }
             node.children = children.sorted { ($0.size, $1.name) > ($1.size, $0.name) }
             return node
+        }
+    }
+
+    /// Nœuds sélectionnés, dans l'ordre de l'arborescence.
+    public static func selected(_ ids: Set<Node.ID>, in nodes: [Node]) -> [Node] {
+        if ids.isEmpty { return [] }
+        return nodes.flatMap {
+            (ids.contains($0.id) ? [$0] : []) + selected(ids, in: $0.children ?? [])
+        }
+    }
+
+    /// Fichiers contenus dans les nœuds choisis (dossiers entiers compris), sans doublon.
+    public static func rows(under nodes: [Node], in rows: [FileRow]) -> [FileRow] {
+        rows.filter { row in
+            nodes.contains { node in
+                node.diskUUID == row.diskUUID
+                    && (node.relativePath.isEmpty || row.path == node.relativePath
+                        || row.path.hasPrefix(node.relativePath + "/"))
+            }
         }
     }
 
@@ -131,7 +188,9 @@ public enum Tree {
             folder.rows.append(row)
         }
         return disks
-            .map { $1.root.node(id: $0, name: $1.name) }
+            .map {
+                $1.root.node(id: $0, name: $1.name, disk: ($0, $1.name), relative: "")
+            }
             .sorted { $0.name < $1.name }
     }
 }

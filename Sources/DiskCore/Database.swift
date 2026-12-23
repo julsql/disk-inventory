@@ -73,6 +73,29 @@ public final class Database {
               UNIQUE(disk_id, path))
             """)
         try execute("CREATE INDEX IF NOT EXISTS files_hash ON files(hash, disk_id)")
+        try execute("""
+            CREATE TABLE IF NOT EXISTS copy_jobs(
+              id INTEGER PRIMARY KEY,
+              source_uuid TEXT NOT NULL,
+              source_name TEXT NOT NULL,
+              dest_uuid TEXT NOT NULL,
+              dest_name TEXT NOT NULL,
+              folder TEXT NOT NULL,
+              skip_existing INTEGER NOT NULL,
+              status TEXT NOT NULL,
+              created_at REAL NOT NULL)
+            """)
+        try execute("""
+            CREATE TABLE IF NOT EXISTS copy_items(
+              id INTEGER PRIMARY KEY,
+              job_id INTEGER NOT NULL REFERENCES copy_jobs(id) ON DELETE CASCADE,
+              path TEXT NOT NULL,
+              size INTEGER NOT NULL,
+              hash TEXT,
+              status TEXT NOT NULL DEFAULT 'attente',
+              message TEXT,
+              UNIQUE(job_id, path))
+            """)
     }
 
     public func execute(_ sql: String, _ values: [Any?] = []) throws {

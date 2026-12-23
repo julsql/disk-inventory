@@ -21,8 +21,8 @@ struct UpdateView: View {
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if model.isScanning {
-                Text("Un scan est en cours : la mise à jour sera possible à la fin.")
+            if model.isBusy {
+                Text("Un scan ou une copie est en cours : la mise à jour sera possible à la fin.")
                     .foregroundStyle(.orange)
             }
             HStack {
@@ -35,7 +35,7 @@ struct UpdateView: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Télécharger et mettre à jour") { model.installUpdate() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(model.isScanning)
+                    .disabled(model.isBusy)
             }
             .disabled(model.isUpdating)
         }

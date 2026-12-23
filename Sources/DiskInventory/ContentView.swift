@@ -7,6 +7,7 @@ enum Section: String, CaseIterable, Identifiable {
     case compare = "Comparer"
     case unprotected = "Non copiés"
     case duplicates = "Doublons"
+    case copies = "Copies"
     case search = "Recherche"
     case problems = "Problèmes"
 
@@ -18,6 +19,7 @@ enum Section: String, CaseIterable, Identifiable {
         case .compare: "arrow.left.arrow.right"
         case .unprotected: "exclamationmark.shield"
         case .duplicates: "doc.on.doc"
+        case .copies: "arrow.right.doc.on.clipboard"
         case .search: "magnifyingglass"
         case .problems: "exclamationmark.triangle"
         }
@@ -48,8 +50,20 @@ struct ContentView: View {
             case .compare: CompareView()
             case .unprotected: UnprotectedView()
             case .duplicates: DuplicatesView()
+            case .copies: CopiesView()
             case .search: SearchView()
             case .problems: ProblemsView()
+            }
+        }
+        .background {
+            Color.clear.sheet(item: $model.copyRequest) { CopySheet(request: $0) }
+        }
+        .background {
+            Color.clear.sheet(isPresented: Binding(
+                get: { model.failureReport != nil },
+                set: { if !$0 { model.failureReport = nil } })
+            ) {
+                if let job = model.failureReport { FailureSheet(job: job) }
             }
         }
         .sheet(isPresented: Binding(
