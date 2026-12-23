@@ -1,4 +1,4 @@
-# Construit dist\Inventaire-<version>-setup.exe (Windows, avec .NET 10 et Inno Setup 6).
+# Construit dist\Inventaire-<version>-windows-setup.exe (Windows, avec .NET 10 et Inno Setup 6).
 # Signature facultative : variables WINDOWS_PFX (base64) et WINDOWS_PFX_PASSWORD.
 param([string]$Version = "1.0.0")
 $ErrorActionPreference = "Stop"
@@ -24,4 +24,4 @@ Sign publish/Inventaire.exe
 $iscc = (Get-Command iscc -ErrorAction Ignore).Source
 if (-not $iscc) { $iscc = (Resolve-Path "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe")[-1].Path }
 & $iscc /DVersion=$Version "/DSource=$PSScriptRoot\publish" installer\inventaire.iss
-Sign "dist/Inventaire-$Version-setup.exe"
+Sign "dist/Inventaire-$Version-windows-setup.exe"

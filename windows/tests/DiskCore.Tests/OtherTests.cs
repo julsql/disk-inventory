@@ -55,7 +55,7 @@ public class LocalSourceTests : Fixture
 
 public class ReleaseTests
 {
-    private static string Json(string url, string name = "Inventaire-1.2.0-setup.exe") => $$"""
+    private static string Json(string url, string name = "Inventaire-1.2.0-windows-setup.exe") => $$"""
         {"tag_name": "1.2.0", "html_url": "https://github.com/o/r/releases/tag/1.2.0",
          "assets": [{"name": "Inventaire-1.2.0.zip", "browser_download_url": "https://github.com/a.zip"},
           {"name": "{{name}}", "browser_download_url": "{{url}}", "digest": "sha256:AB"}]}

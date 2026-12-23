@@ -25,8 +25,16 @@ enum Updater {
         return Release.parse(data)
     }
 
+    /// Équipe qui signe les releases, exigée aussi quand l'app en cours est un build local.
+    private static let releaseTeam = "F6YQ7T44NH"
+
+    static var teamIdentifier: String { signingTeam ?? releaseTeam }
+
+    /// Seule une app `.app` peut être remplacée (pas un exécutable lancé par `swift run`).
+    static var canInstall: Bool { Bundle.main.bundleURL.pathExtension == "app" }
+
     /// nil pour un build local (signature ad hoc).
-    static var teamIdentifier: String? {
+    private static var signingTeam: String? {
         var code: SecCode?
         var staticCode: SecStaticCode?
         var information: CFDictionary?

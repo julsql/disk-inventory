@@ -394,8 +394,8 @@ final class AppModel {
     func installUpdate() {
         guard let update, !isUpdating else { return }
         guard !isBusy else { return }
-        // Un build local ne peut pas vérifier la signature : téléchargement manuel.
-        guard let team = Updater.teamIdentifier else {
+        // Sans paquet .app à remplacer : téléchargement manuel.
+        guard Updater.canInstall else {
             NSWorkspace.shared.open(update.page)
             showUpdate = false
             return
@@ -403,7 +403,7 @@ final class AppModel {
         isUpdating = true
         Task {
             do {
-                try await Updater.install(update, team: team)
+                try await Updater.install(update, team: Updater.teamIdentifier)
             } catch {
                 showUpdate = false
                 errorMessage = error.localizedDescription

@@ -31,7 +31,7 @@ disques, non copiés, doublons, recherche, fichiers illisibles ou corrompus.
 
 | | macOS | Windows 10 (2004) / 11, x64 |
 |---|---|---|
-| Installer | zip de la dernière release | `Inventaire-X.Y.Z-setup.exe` de la dernière release |
+| Installer | `Inventaire-X.Y.Z-mac.zip` de la dernière release | `Inventaire-X.Y.Z-windows-setup.exe` de la dernière release |
 | Construire | `mac/scripts/build-app.sh --install` | `windows\build.ps1` (Inno Setup 6) |
 | Tests | `cd mac && swift test` | `cd windows && dotnet test` |
 | Terminal | `swift run -c release diskinv scan [--verify] /Volumes/Disque` | `dotnet run -c Release --project src/diskinv -- scan [--verify] E:\` |
