@@ -3,14 +3,49 @@ name: ci
 on:
   push:
     branches: [main]
+  pull_request:
 
 permissions:
   contents: read
 
 jobs:
-  test:
+  mac:
     runs-on: macos-26-intel
+    defaults:
+      run:
+        working-directory: mac
     steps:
       - uses: actions/checkout@v7
       - run: swift test
       - run: UNIVERSAL=1 ./scripts/build-app.sh
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test
+      - run: choco install innosetup -y --no-progress
+      - run: ./build.ps1
+      - name: Démarrer l'app et afficher chaque vue
+        timeout-minutes: 5
+        run: |
+          $app = Start-Process publish/Inventaire.exe -ArgumentList "--smoke", "$PWD/smoke" -PassThru -Wait
+          if ($app.ExitCode -ne 0) {
+            Get-WinEvent -FilterHashtable @{ LogName = "Application"; ProviderName = ".NET Runtime" } -MaxEvents 3 |
+              Format-List Message
+            exit 1
+          }
+          if (-not (Test-Path smoke/liste.png)) { exit 1 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows
+          path: |
+            windows/smoke
+            windows/dist

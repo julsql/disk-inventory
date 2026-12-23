@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DiskCore/DiskCore.csproj" />
+    <Project Path="src/diskinv/diskinv.csproj" />
+    <Project Path="src/DiskInventory/DiskInventory.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DiskCore.Tests/DiskCore.Tests.csproj" />
+  </Folder>
+</Solution>

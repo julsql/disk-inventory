@@ -8,8 +8,11 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  mac:
     runs-on: macos-26-intel
+    defaults:
+      run:
+        working-directory: mac
     steps:
       - uses: actions/checkout@v7
 
@@ -62,3 +65,32 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP"/Inventaire-*.zip --clobber
+
+  # Job indépendant : l'échec d'une plateforme ne bloque pas l'autre.
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Tests
+        run: dotnet test
+
+      - name: Compiler l'installeur
+        env:
+          WINDOWS_PFX: ${{ secrets.WINDOWS_PFX }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          if ($env:GITHUB_REF_NAME -notmatch '^\d+(\.\d+){1,2}$') { throw "tag invalide, attendu : X.Y.Z" }
+          choco install innosetup -y --no-progress
+          ./build.ps1 -Version $env:GITHUB_REF_NAME
+
+      - name: Attacher l'installeur à la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload $env:GITHUB_REF_NAME "dist/Inventaire-$env:GITHUB_REF_NAME-setup.exe" --clobber

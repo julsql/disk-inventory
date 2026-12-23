@@ -1,0 +1,17 @@
+/* Textes propres à Windows ; le reste vient de mac/assets/en.lproj/Localizable.strings. */
+"Afficher dans l'Explorateur" = "Show in File Explorer";
+"Sur ce PC" = "On this PC";
+"Scanner un dossier de ce PC…" = "Scan a folder of this PC…";
+"Dossier de ce PC à inventorier" = "Folder of this PC to inventory";
+"Choisissez un dossier du disque système (les autres disques se scannent en entier)." = "Choose a folder of the system disk (other disks are scanned as a whole).";
+"Partager" = "Share";
+"Partager l'inventaire (à proximité, mail…)" = "Share the inventory (nearby, mail…)";
+"%@ est éjecté : vous pouvez le débrancher." = "%@ is ejected: you can unplug it.";
+"Éjecter" = "Eject";
+"Éjecter le disque" = "Eject the disk";
+"Windows refuse l'éjection : un programme utilise le disque." = "Windows refused to eject: a program is using the disk.";
+"Ce volume ne peut pas être monté." = "This volume cannot be mounted.";
+"Aucune lettre de lecteur libre." = "No free drive letter.";
+"La mise à jour est corrompue ou incomplète." = "The update is corrupted or incomplete.";
+"Disque (%@)" = "Disk (%@)";
+"Mise à jour" = "Update";
