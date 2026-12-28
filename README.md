@@ -19,6 +19,8 @@ Windows (C#, WPF), in French and English.
 The inventory modifies no file. An NTFS disk scanned on both systems appears twice (and wrongly counts
 as two copies).
 
+Details: [docs/behaviour.md](docs/behaviour.md).
+
 ## Components
 
 - [`mac/`](mac/README.md) — macOS app and `diskinv` command line
@@ -47,3 +49,5 @@ Publishing a GitHub release tagged `X.Y.Z` (no `v`) builds both apps and attache
 notarised Mac zip and the Windows installer; installed apps then offer the update. Mac signing secrets
 are set once with `mac/scripts/setup-secrets.sh path/to/certificate.p12`; Windows signing
 (`WINDOWS_PFX`, `WINDOWS_PFX_PASSWORD`) is optional.
+
+Signing setup and translations: [docs/releasing.md](docs/releasing.md).
