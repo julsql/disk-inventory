@@ -1,6 +1,6 @@
 # Disk Inventory
 
-A macOS app (`mac/`, Swift) and a Windows app (`windows/`, C# / WPF) with the same features, in one
+A macOS app ([`mac/`](mac/README.md), Swift) and a Windows app ([`windows/`](windows/README.md), C# / WPF) with the same features, in one
 monorepo. The app is called **Inventaire** and is available in French and English.
 
 It inventories external disks (name, path, size, dates, SHA-256, EXIF, video/audio metadata) into a
